@@ -1,5 +1,11 @@
 # CLAUDE.md
 
+# 当前目标
+
+对 runtime 执行重构到 workspace 工程下
+
+注意：不要修改处理 workspace/* 之外的任何代码！！！ 
+
 ## 规范引用范围
 
 引用 Open Foundry — Technical Specification v2.0 时，忽略其中 Sync Engine 与 Security/Governance（Authorisation、Permission、Audit 等）内容。
@@ -11,10 +17,6 @@
 - 本地配置统一走 `.env` 加载模式：`set -a; [ -f .env ] && . .env; set +a`
 - MySQL 测试用真实数据库（`TEST_DB_URL`），**不要自行启动 MySQL Docker**。在 `runtime/` 下运行：
 
-```bash
-cd runtime && set -a; [ -f ../.env ] && . ../.env; set +a && \
-go test ./storage/mysqlobda/... ./obda/dialect/mysql/... -v 2>&1 | tail -250
-```
 
 ## 知识库
 
@@ -33,4 +35,8 @@ go test ./storage/mysqlobda/... ./obda/dialect/mysql/... -v 2>&1 | tail -250
 
 - actions/
 - permissions/
+
+
+
+
 
