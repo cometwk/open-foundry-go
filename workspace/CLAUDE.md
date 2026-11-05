@@ -9,6 +9,7 @@
 
 
 
-
+注意，原始的代码来自typescript 移植到golang，所以在文档或代码中，可能存在提示 typescript 相关的东西，
+碰到了需要修改!
 
 
