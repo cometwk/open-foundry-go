@@ -355,6 +355,54 @@ func TestDB_ReopenKeepsDataAndTokenizer(t *testing.T) {
 	}
 }
 
+// TestDB_ReopenKeepsTheOpeningTestAsOwner: Reopen called from a subtest must
+// not tie the reopened database's lifetime to that subtest.
+func TestDB_ReopenKeepsTheOpeningTestAsOwner(t *testing.T) {
+	ctx := context.Background()
+	db := harness.Open(t)
+	t.Run("reopen_inside_subtest", func(t *testing.T) {
+		db = db.Reopen(t)
+	})
+	var one int
+	if err := db.QueryRowContext(ctx, "SELECT 1").Scan(&one); err != nil {
+		t.Fatalf("reopened database died with its subtest: %v", err)
+	}
+}
+
+// TestOpenAt_OwnsReopenOfAnExplicitPath: a database opened at an explicit
+// path keeps the opening test as the owner across Reopen.
+func TestOpenAt_OwnsReopenOfAnExplicitPath(t *testing.T) {
+	ctx := context.Background()
+	db := harness.OpenAt(t, ctx, filepath.Join(t.TempDir(), "explicit.db"), harness.DefaultOptions())
+	t.Run("reopen_inside_subtest", func(t *testing.T) {
+		db = db.Reopen(t)
+	})
+	var one int
+	if err := db.QueryRowContext(ctx, "SELECT 1").Scan(&one); err != nil {
+		t.Fatalf("reopened explicit-path database died with its subtest: %v", err)
+	}
+}
+
+// TestDB_ClosedHandleReportsErrors: using a closed handle must surface an
+// error rather than crash.
+func TestDB_ClosedHandleReportsErrors(t *testing.T) {
+	ctx := context.Background()
+	db := harness.Open(t)
+	if err := db.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	if err := db.Close(); err != nil {
+		t.Errorf("second Close = %v, want nil (idempotent)", err)
+	}
+	var one int
+	if err := db.QueryRowContext(ctx, "SELECT 1").Scan(&one); err == nil {
+		t.Error("query on a closed database succeeded, want an error")
+	}
+	if _, err := db.Conn(ctx); err == nil {
+		t.Error("Conn on a closed database succeeded, want an error")
+	}
+}
+
 func TestInit_IsIdempotentAndConcurrent(t *testing.T) {
 	var wg sync.WaitGroup
 	errs := make(chan error, 16)

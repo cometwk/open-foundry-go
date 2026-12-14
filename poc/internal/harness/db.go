@@ -127,12 +127,17 @@ func (o Options) withDefaults() (Options, error) {
 	return o, nil
 }
 
-// DB is a WAL file database holding the five stores. It embeds gosqlite's DB,
-// so every *sql.DB method is available.
+// DB is a WAL file database holding the five stores. It embeds the *sql.DB
+// pool directly, so every *sql.DB method is available and a handle that was
+// closed answers with an error instead of dereferencing a nil pool.
 type DB struct {
-	*sqlite.DB
+	*sql.DB
 	Path string
 	Opts Options
+
+	sqliteDB *sqlite.DB
+	// owner is the test whose Cleanup closes the database, nil for OpenPath.
+	owner testing.TB
 }
 
 // Open opens a fresh database in t.TempDir(), creates the schema and closes it
@@ -143,10 +148,18 @@ func Open(t testing.TB, opts ...Options) *DB {
 	if len(opts) > 0 {
 		o = opts[0]
 	}
-	db, err := OpenPath(context.Background(), filepath.Join(t.TempDir(), "poc.db"), o)
+	return OpenAt(t, context.Background(), filepath.Join(t.TempDir(), "poc.db"), o)
+}
+
+// OpenAt is Open for a database at an explicit path: the schema is ensured,
+// the handle is closed in t.Cleanup, and t owns every later Reopen of it.
+func OpenAt(t testing.TB, ctx context.Context, path string, o Options) *DB {
+	t.Helper()
+	db, err := OpenPath(ctx, path, o)
 	if err != nil {
-		t.Fatalf("harness.Open: %v", err)
+		t.Fatalf("harness.OpenAt %s: %v", path, err)
 	}
+	db.owner = t
 	t.Cleanup(func() { _ = db.Close() })
 	return db
 }
@@ -180,7 +193,7 @@ func OpenPath(ctx context.Context, path string, o Options) (*DB, error) {
 	if err != nil {
 		return nil, fmt.Errorf("harness: open %s: %w", path, err)
 	}
-	db := &DB{DB: sdb, Path: path, Opts: o}
+	db := &DB{DB: sdb.DB, Path: path, Opts: o, sqliteDB: sdb}
 	if err := CreateSchema(ctx, db, o); err != nil {
 		_ = sdb.Close()
 		return nil, err
@@ -188,14 +201,21 @@ func OpenPath(ctx context.Context, path string, o Options) (*DB, error) {
 	return db, nil
 }
 
-// SQL returns the underlying *sql.DB pool.
-func (d *DB) SQL() *sql.DB { return d.DB.DB }
+// SQL returns the *sql.DB pool.
+func (d *DB) SQL() *sql.DB { return d.DB }
 
-// Reopen closes d and opens the same file again, returning the new handle.
-// The old handle must not be used afterwards.
+// Close closes the pool. It is idempotent; the handle stays safe to call on
+// afterwards and reports an error.
+func (d *DB) Close() error { return d.sqliteDB.Close() }
+
+// Reopen closes d and opens the same file again, returning the new handle. The
+// old handle must not be used afterwards. The reopened database is closed by
+// the test that owned d (the t passed to Open), so calling Reopen from inside a
+// subtest does not close the database when that subtest ends; a database from
+// OpenPath has no owner and adopts the t given here.
 func (d *DB) Reopen(t testing.TB) *DB {
 	t.Helper()
-	path, o := d.Path, d.Opts
+	path, o, owner := d.Path, d.Opts, d.owner
 	if err := d.Close(); err != nil {
 		t.Fatalf("harness: close before reopen: %v", err)
 	}
@@ -203,7 +223,11 @@ func (d *DB) Reopen(t testing.TB) *DB {
 	if err != nil {
 		t.Fatalf("harness: reopen %s: %v", path, err)
 	}
-	t.Cleanup(func() { _ = db.Close() })
+	db.owner = owner
+	if owner == nil {
+		owner = t
+	}
+	owner.Cleanup(func() { _ = db.Close() })
 	return db
 }
 

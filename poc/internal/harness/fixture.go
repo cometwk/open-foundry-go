@@ -347,8 +347,9 @@ func FTSSearch(ctx context.Context, q DBTX, matchExpr string, limit int) ([]int6
 }
 
 // VectorKNN returns the k nearest rowids (search_ids) of query by cosine
-// distance. Run it outside an explicit transaction: sqlite-vec does not
-// support KNN inside one.
+// distance. On the pinned sqlite-vec it also runs inside an explicit
+// transaction, where it observes rows written but not yet committed by that
+// same transaction (stage 4 pins this behavior).
 func VectorKNN(ctx context.Context, q DBTX, query []float32, k int) ([]int64, error) {
 	rows, err := q.QueryContext(ctx, "SELECT rowid FROM "+VectorsTable+" WHERE "+VectorColumn+
 		" MATCH vec_f32(?) ORDER BY distance LIMIT ?", EncodeVector(query), k)
