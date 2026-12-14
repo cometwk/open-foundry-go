@@ -3,6 +3,7 @@
 package harness
 
 import (
+	"encoding/binary"
 	"os"
 	"os/exec"
 	"strconv"
@@ -33,9 +34,14 @@ func peakResidentSet() uint64 {
 	return uint64(ru.Maxrss)
 }
 
+// hostInfo returns the physical memory size and the CPU model name. hw.memsize
+// is an integer sysctl: Sysctl hands back its raw little-endian bytes with the
+// trailing zero trimmed, not a decimal string.
 func hostInfo() (memTotal uint64, cpuModel string) {
-	if v, err := syscall.Sysctl("hw.memsize"); err == nil {
-		memTotal, _ = strconv.ParseUint(strings.TrimSpace(v), 10, 64)
+	if raw, err := syscall.Sysctl("hw.memsize"); err == nil && len(raw) > 0 && len(raw) <= 8 {
+		var buf [8]byte
+		copy(buf[:], raw)
+		memTotal = binary.LittleEndian.Uint64(buf[:])
 	}
 	if v, err := syscall.Sysctl("machdep.cpu.brand_string"); err == nil {
 		cpuModel = v

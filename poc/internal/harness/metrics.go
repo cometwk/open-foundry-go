@@ -7,7 +7,6 @@ import (
 	"math"
 	"os"
 	"runtime"
-	"runtime/debug"
 	"slices"
 	"strconv"
 	"strings"
@@ -57,12 +56,15 @@ func EmitValue(t testing.TB, stage, name, value string) {
 	t.Log(report.Metric{Stage: stage, Name: name, Value: strings.Join(strings.Fields(value), " ")})
 }
 
-// The module paths whose pinned versions the fingerprint records.
-var fingerprintDeps = []string{
-	"gosqlite.org",
-	"modernc.org/sqlite",
-	"github.com/vmikhailov/cypher-sql-go",
-	"github.com/go-ego/gse",
+// PinnedVersions lists the upstream module versions go.mod locks. Test
+// binaries carry no module metadata (debug.ReadBuildInfo reports no
+// dependencies), so the fingerprint cites them from here;
+// TestPinnedVersions_MatchGoMod keeps the two in step.
+var PinnedVersions = []struct{ Path, Version string }{
+	{"gosqlite.org", "v0.14.0"},
+	{"modernc.org/sqlite", "v1.54.0"},
+	{"github.com/vmikhailov/cypher-sql-go", "v0.6.0"},
+	{"github.com/go-ego/gse", "v1.3.3"},
 }
 
 // EmitEnv prints the environment fingerprint (stage "env"): toolchain,
@@ -93,13 +95,15 @@ func EmitEnv(ctx context.Context, t testing.TB, db DBTX) {
 			}
 		}
 	}
-	if bi, ok := debug.ReadBuildInfo(); ok {
-		for _, dep := range bi.Deps {
-			if slices.Contains(fingerprintDeps, dep.Path) {
-				put("version_"+dep.Path, dep.Version)
-			}
-		}
+	for _, dep := range PinnedVersions {
+		put("version_"+dep.Path, dep.Version)
 	}
+}
+
+// TotalMemory returns the host's physical memory in bytes, 0 when unknown.
+func TotalMemory() uint64 {
+	total, _ := hostInfo()
+	return total
 }
 
 // ErrNoSamples is returned by Percentiles for an empty sample set.

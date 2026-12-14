@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -582,7 +583,31 @@ func TestOpen_DatabasesInSeparateDirectoriesAreIsolated(t *testing.T) {
 	}
 }
 
+// TestPinnedVersions_MatchGoMod fails when go.mod stops locking the versions
+// the fingerprint reports.
+func TestPinnedVersions_MatchGoMod(t *testing.T) {
+	source, err := os.ReadFile(filepath.Join("..", "..", "go.mod"))
+	if err != nil {
+		t.Fatalf("read go.mod: %v", err)
+	}
+	locked := map[string]string{}
+	for _, line := range strings.Split(string(source), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) >= 2 && strings.HasPrefix(fields[1], "v") {
+			locked[fields[0]] = fields[1]
+		}
+	}
+	for _, dep := range harness.PinnedVersions {
+		if got := locked[dep.Path]; got != dep.Version {
+			t.Errorf("go.mod locks %s at %q, PinnedVersions says %q", dep.Path, got, dep.Version)
+		}
+	}
+}
+
 func TestEmitEnv_ReportsEngineVersions(t *testing.T) {
+	if total := harness.TotalMemory(); total == 0 {
+		t.Error("TotalMemory reported zero bytes")
+	}
 	db := harness.Open(t)
 	// Emits into the test log only; the metric wire format itself is covered
 	// in internal/report. It must not fail on a live database.
