@@ -1,7 +1,9 @@
 
 ## 2. 本体定义语言（Ontology Definition Language / ODL）
 
-ODL 是 Open Foundry 的模式语言。它是 **GraphQL SDL 的扩展**——任何有效的 ODL 模式均可被标准 GraphQL 工具解析，Open Foundry 特定语义通过指令（directive）表达。
+ODL is the schema language for Open Foundry. 
+It is an extension of GraphQL SDL — any valid ODL schema is parseable by standard GraphQL tooling, 
+with Open Foundry-specific semantics expressed through directives.
 
 这一决策意味着：开发者已熟悉语法，现有 GraphQL 工具（linter、格式化器、IDE 插件）可直接使用，API 层可从模式以最小变换生成 GraphQL API。
 
