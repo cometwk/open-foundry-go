@@ -821,7 +821,7 @@ func TestStage7Performance(t *testing.T) {
 	harness.Emit(t, report.Stage7, "per_goroutine_ops", stage7PerGoroutine())
 	harness.Emit(t, report.Stage7, "write_cadence_ms", stage7WriteCadence.Milliseconds())
 	harness.EmitValue(t, report.Stage7, "hybrid_scale_note",
-		fmt.Sprintf("hybrid recall runs over the %d-vector stage 7 corpus, not stage 4's 100,000-vector scan", chunks))
+		fmt.Sprintf("hybrid recall runs over the %d-vector stage 7 corpus, not stage 4's standalone vector corpus", chunks))
 
 	// Right after the bulk load the WAL still carries every page. One
 	// hybrid measurement in that state serves as the reference for what the
