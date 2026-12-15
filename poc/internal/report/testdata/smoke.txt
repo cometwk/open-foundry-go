@@ -1,0 +1,648 @@
+=== RUN   TestStage1CompatAndParamBinding
+    metrics.go:74: POCMETRIC|env|goos|darwin
+    metrics.go:74: POCMETRIC|env|goarch|arm64
+    metrics.go:74: POCMETRIC|env|ncpu|14
+    metrics.go:74: POCMETRIC|env|go_version|go1.26.4
+    metrics.go:74: POCMETRIC|env|cgo_enabled|false
+    metrics.go:74: POCMETRIC|env|race_enabled|false
+    metrics.go:74: POCMETRIC|env|cpu_model|Apple M4 Pro
+    metrics.go:74: POCMETRIC|env|mem_total_gb|48
+    metrics.go:74: POCMETRIC|env|mode|smoke
+    metrics.go:74: POCMETRIC|env|sqlite_version|3.53.3
+    metrics.go:74: POCMETRIC|env|sqlite_vec_version|v0.1.9
+    metrics.go:74: POCMETRIC|env|version_gosqlite.org|v0.14.0
+    metrics.go:74: POCMETRIC|env|version_modernc.org/sqlite|v1.54.0
+    metrics.go:74: POCMETRIC|env|version_github.com/vmikhailov/cypher-sql-go|v0.6.0
+    metrics.go:74: POCMETRIC|env|version_github.com/go-ego/gse|v1.3.3
+=== RUN   TestStage1CompatAndParamBinding/compiled_sql_shape_triples
+    stage1_compat_test.go:259: POCMETRIC|stage1|generated_sql_triples|SELECT d.id AS "d.id", c.id AS "c.id", t.id AS "t.id" FROM nodes d JOIN edges _r1 ON _r1.from_id = d.id AND _r1.kind = 'HAS_CHUNK' JOIN nodes c ON c.id = _r1.to_id AND c.kind = 'Chunk' JOIN edges _r2 ON _r2.from_id = c.id AND _r2.kind = 'ABOUT' JOIN nodes t ON t.id = _r2.to_id AND t.kind = 'Topic' WHERE d.kind = 'Document' AND (d.id = @doc_id)
+=== RUN   TestStage1CompatAndParamBinding/happy_path_manual_bind_doc_kg
+=== RUN   TestStage1CompatAndParamBinding/happy_path_manual_bind_doc_vec
+=== RUN   TestStage1CompatAndParamBinding/happy_path_manual_bind_doc_tx
+=== RUN   TestStage1CompatAndParamBinding/happy_path_namedargs_doc_kg
+=== RUN   TestStage1CompatAndParamBinding/empty_result_set_unknown_doc
+=== RUN   TestStage1CompatAndParamBinding/compiled_sql_shape_param_reuse
+    stage1_compat_test.go:306: POCMETRIC|stage1|generated_sql_param_reuse|SELECT d.id AS "d.id" FROM nodes d WHERE d.kind = 'Document' AND ((d.id = @v) AND (json_extract(d.properties, '$.title') = @v))
+=== RUN   TestStage1CompatAndParamBinding/param_reuse_same_value_matches
+=== RUN   TestStage1CompatAndParamBinding/param_reuse_value_matching_only_one_side_misses
+=== RUN   TestStage1CompatAndParamBinding/compiled_sql_shape_two_params
+    stage1_compat_test.go:333: POCMETRIC|stage1|generated_sql_two_params|SELECT t.id AS "t.id" FROM nodes t WHERE t.kind = 'Topic' AND ((t.id = @tid) AND (json_extract(t.properties, '$.name') = @name))
+=== RUN   TestStage1CompatAndParamBinding/two_params_bind_exactly
+=== RUN   TestStage1CompatAndParamBinding/two_params_swapped_bind_silently_zeroes
+    stage1_compat_test.go:346: POCMETRIC|stage1|param_binding_swap_note|swapped named values at the call site return zero rows silently; no driver or compiler error
+    stage1_compat_test.go:354: POCMETRIC|stage1|generated_sql_utf8_filter|SELECT t.id AS "t.id" FROM nodes t WHERE t.kind = 'Topic' AND (json_extract(t.properties, '$.name') = @name)
+=== RUN   TestStage1CompatAndParamBinding/kind_string_namedargs_chinese
+=== RUN   TestStage1CompatAndParamBinding/kind_string_manual_bind_chinese
+=== RUN   TestStage1CompatAndParamBinding/kind_string_equality_is_exact_no_prefix
+=== RUN   TestStage1CompatAndParamBinding/utf8_roundtrip_return_name
+    stage1_compat_test.go:379: POCMETRIC|stage1|utf8_status|pass: Chinese property stored via JSON and read via json_extract round-trips losslessly
+=== RUN   TestStage1CompatAndParamBinding/compiled_sql_shape_param_kinds
+    stage1_compat_test.go:399: POCMETRIC|stage1|generated_sql_param_kinds|SELECT n.id AS "n.id" FROM nodes n WHERE n.kind = 'Stage1Probe' AND (json_extract(n.properties, '$.i') = @v)
+=== RUN   TestStage1CompatAndParamBinding/kind_int_int64
+=== RUN   TestStage1CompatAndParamBinding/kind_int_go_int
+=== RUN   TestStage1CompatAndParamBinding/kind_int_via_float64_matches_integer_json
+    stage1_compat_test.go:415: POCMETRIC|stage1|param_kind_numeric_note|numeric binds compare by SQLite value across storage classes: float64(42) matched the JSON integer 42
+=== RUN   TestStage1CompatAndParamBinding/kind_float_float64
+=== RUN   TestStage1CompatAndParamBinding/kind_bool_true
+=== RUN   TestStage1CompatAndParamBinding/kind_bool_false
+=== RUN   TestStage1CompatAndParamBinding/kind_null_param_silently_matches_zero_rows
+    stage1_compat_test.go:444: POCMETRIC|stage1|param_kind_null_note|null bind executes without error but silently matches zero rows (SQL NULL comparison); use Cypher IS NULL to test for absent properties
+=== RUN   TestStage1CompatAndParamBinding/kind_null_vs_json_null_property
+=== RUN   TestStage1CompatAndParamBinding/kind_wrong_go_type_silently_zeroes
+    stage1_compat_test.go:465: POCMETRIC|stage1|param_kind_type_mismatch_note|bind value of the wrong Go type (string vs integer JSON) silently returns zero rows; SQLite storage classes never compare equal across TEXT/INTEGER
+=== RUN   TestStage1CompatAndParamBinding/compiled_sql_shape_in_list
+    stage1_compat_test.go:480: POCMETRIC|stage1|generated_sql_in_list|SELECT c.id AS "c.id" FROM nodes c WHERE c.kind = 'Chunk' AND (c.id IN (SELECT value FROM json_each(@ids)))
+=== RUN   TestStage1CompatAndParamBinding/kind_list_json_text_namedargs
+=== RUN   TestStage1CompatAndParamBinding/kind_list_json_text_manual_bind
+=== RUN   TestStage1CompatAndParamBinding/kind_list_json_integers
+=== RUN   TestStage1CompatAndParamBinding/kind_list_go_slice_fails_loudly
+    stage1_compat_test.go:513: POCMETRIC|stage1|list_bind_slice_error|sql: converting argument with name "ids" type: unsupported type []string, a slice of string
+=== RUN   TestStage1CompatAndParamBinding/positional_bind_with_value_errors
+    stage1_compat_test.go:526: POCMETRIC|stage1|positional_bind_error|missing named argument "v"
+=== RUN   TestStage1CompatAndParamBinding/positional_bind_without_args_errors
+=== RUN   TestStage1CompatAndParamBinding/positional_bind_wrong_name_errors
+=== RUN   TestStage1CompatAndParamBinding/compile_error_create_rejected
+    stage1_compat_test.go:549: POCMETRIC|stage1|compile_error_create|parse error at 1:1 (token Identifier): expected RETURN clause, got Identifier
+=== RUN   TestStage1CompatAndParamBinding/compile_error_delete_rejected
+    stage1_compat_test.go:556: POCMETRIC|stage1|compile_error_delete|parse error at 1:17 (token Identifier): expected RETURN clause, got Identifier
+=== RUN   TestStage1CompatAndParamBinding/compile_error_broken_syntax_rejected
+    stage1_compat_test.go:563: POCMETRIC|stage1|compile_error_syntax|parse error at 1:16 (token Number): expected ), got Number
+=== RUN   TestStage1CompatAndParamBinding/tx_visibility_other_connection_sees_commit
+    stage1_compat_test.go:605: POCMETRIC|stage1|generated_sql_tx_visibility|SELECT c.id AS "c.id" FROM nodes d JOIN edges _r1 ON _r1.from_id = d.id AND _r1.kind = 'HAS_CHUNK' JOIN nodes c ON c.id = _r1.to_id AND c.kind = 'Chunk' WHERE d.kind = 'Document' AND (d.id = @doc_id)
+    stage1_compat_test.go:608: POCMETRIC|stage1|tx_visibility_status|pass: committed WriteTx data visible on a different pooled connection via compiled Cypher SQL
+    stage1_compat_test.go:628: POCMETRIC|stage1|mode|smoke
+    stage1_compat_test.go:629: POCMETRIC|stage1|compat_status|pass
+    stage1_compat_test.go:630: POCMETRIC|stage1|param_binding_status|pass
+    stage1_compat_test.go:631: POCMETRIC|stage1|queries_total|30
+    stage1_compat_test.go:632: POCMETRIC|stage1|queries_passed|30
+    stage1_compat_test.go:633: POCMETRIC|stage1|param_kinds|string,int,float,bool,list-json,null
+    stage1_compat_test.go:634: POCMETRIC|stage1|status|pass
+--- PASS: TestStage1CompatAndParamBinding (0.35s)
+=== RUN   TestStage2CypherCoverageMatrix
+    metrics.go:74: POCMETRIC|env|goos|darwin
+    metrics.go:74: POCMETRIC|env|goarch|arm64
+    metrics.go:74: POCMETRIC|env|ncpu|14
+    metrics.go:74: POCMETRIC|env|go_version|go1.26.4
+    metrics.go:74: POCMETRIC|env|cgo_enabled|false
+    metrics.go:74: POCMETRIC|env|race_enabled|false
+    metrics.go:74: POCMETRIC|env|cpu_model|Apple M4 Pro
+    metrics.go:74: POCMETRIC|env|mem_total_gb|48
+    metrics.go:74: POCMETRIC|env|mode|smoke
+    metrics.go:74: POCMETRIC|env|sqlite_version|3.53.3
+    metrics.go:74: POCMETRIC|env|sqlite_vec_version|v0.1.9
+    metrics.go:74: POCMETRIC|env|version_gosqlite.org|v0.14.0
+    metrics.go:74: POCMETRIC|env|version_modernc.org/sqlite|v1.54.0
+    metrics.go:74: POCMETRIC|env|version_github.com/vmikhailov/cypher-sql-go|v0.6.0
+    metrics.go:74: POCMETRIC|env|version_github.com/go-ego/gse|v1.3.3
+    stage2_cypher_test.go:430: POCMETRIC|stage2|generated_sql_match_multi_type|SELECT m.id AS "m.id" FROM nodes t JOIN edges _r1 ON _r1.from_id = t.id AND _r1.kind IN ('RELATED_TO', 'HAS_CHUNK') JOIN nodes m ON m.id = _r1.to_id WHERE t.kind = 'Topic' AND (t.id = @tid)
+=== RUN   TestStage2CypherCoverageMatrix/match_multi_type_from_topic
+=== RUN   TestStage2CypherCoverageMatrix/match_undirected_one_hop
+=== RUN   TestStage2CypherCoverageMatrix/match_incoming_about
+=== RUN   TestStage2CypherCoverageMatrix/match_diamond_keeps_row_multiplicity
+=== RUN   TestStage2CypherCoverageMatrix/match_unknown_id_zero_rows
+    stage2_cypher_test.go:482: POCMETRIC|stage2|generated_sql_optional_match|SELECT d.id AS "d.id", c.id AS "c.id" FROM nodes d LEFT JOIN edges _r1 ON _r1.from_id = d.id AND _r1.kind = 'HAS_CHUNK' LEFT JOIN nodes c ON c.id = _r1.to_id AND c.kind = 'Chunk' WHERE d.kind = 'Document' AND (d.id = @doc_id)
+=== RUN   TestStage2CypherCoverageMatrix/optional_match_hit_returns_rows
+=== RUN   TestStage2CypherCoverageMatrix/optional_match_no_match_single_null_row
+=== RUN   TestStage2CypherCoverageMatrix/optional_match_no_match_count_zero
+=== RUN   TestStage2CypherCoverageMatrix/optional_match_filtered_no_match_null_multiplicity
+=== RUN   TestStage2CypherCoverageMatrix/with_aggregate_and_filter_becomes_having
+=== RUN   TestStage2CypherCoverageMatrix/with_project_filter_and_rematch
+=== RUN   TestStage2CypherCoverageMatrix/with_order_by_aggregate
+=== RUN   TestStage2CypherCoverageMatrix/with_two_stage_aggregate_filter_fails
+=== RUN   TestStage2CypherCoverageMatrix/unwind_bare_param_list
+=== RUN   TestStage2CypherCoverageMatrix/unwind_literal_list
+    stage2_cypher_test.go:640: POCMETRIC|stage2|generated_sql_unwind_where|SELECT c.id AS "c.id" FROM nodes c CROSS JOIN json_each(@ids) cid WHERE c.kind = 'Chunk' AND (c.id = cid.value)
+=== RUN   TestStage2CypherCoverageMatrix/unwind_filter_via_query_level_where
+=== RUN   TestStage2CypherCoverageMatrix/unwind_filter_via_with_clause
+=== RUN   TestStage2CypherCoverageMatrix/unwind_canonical_match_where_form_fails
+=== RUN   TestStage2CypherCoverageMatrix/unwind_inline_property_form_fails
+=== RUN   TestStage2CypherCoverageMatrix/unwind_go_slice_bind_fails_loudly
+=== RUN   TestStage2CypherCoverageMatrix/integration_unwind_optional_match_hydration
+    stage2_cypher_test.go:700: POCMETRIC|stage2|generated_sql_unwind_hydration|SELECT c.id AS "c.id", json_group_array(t.id) FILTER (WHERE t.id IS NOT NULL) AS "topics" FROM nodes c LEFT JOIN edges _r1 ON _r1.from_id = c.id AND _r1.kind = 'ABOUT' LEFT JOIN nodes t ON t.id = _r1.to_id AND t.kind = 'Topic' CROSS JOIN json_each(@chunk_ids) cid WHERE c.kind = 'Chunk' AND (c.id = cid.value) GROUP BY c.id
+    stage2_cypher_test.go:736: POCMETRIC|stage2|generated_sql_varlen_diamond|WITH RECURSIVE _vl1(start_id, end_id, depth, trail) AS ( SELECT e.from_id, e.to_id, 1, char(31) || e.from_id || char(30) || e.to_id || char(30) || e.kind || char(31) FROM edges e WHERE e.from_id IN (SELECT id FROM nodes seed_n WHERE seed_n.id = 'topic:kg') AND e.kind = 'RELATED_TO' UNION ALL SELECT v.start_id, e.to_id, v.depth + 1, v.trail || char(31) || e.from_id || char(30) || e.to_id || char(30) || e.kind || char(31) FROM _vl1 v JOIN edges e ON e.from_id = v.end_id AND e.kind = 'RELATED_TO' WHERE v.depth < 2 AND instr(v.trail, char(31) || e.from_id || char(30) || e.to_id || char(30) || e.kind || char(31)) = 0 ) SELECT b.id AS "b.id" FROM nodes a JOIN (SELECT * FROM _vl1 LIMIT 50000) _r1 ON _r1.start_id = a.id AND _r1.depth >= 1 JOIN nodes b ON b.id = _r1.end_id WHERE a.id = 'topic:kg'
+=== RUN   TestStage2CypherCoverageMatrix/varlen_fixed_1_2_diamond_multiplicity
+=== RUN   TestStage2CypherCoverageMatrix/varlen_exact_2_2
+=== RUN   TestStage2CypherCoverageMatrix/varlen_upper_bound_only
+=== RUN   TestStage2CypherCoverageMatrix/varlen_lower_bound_only
+=== RUN   TestStage2CypherCoverageMatrix/varlen_unbounded_cycle_terminates
+=== RUN   TestStage2CypherCoverageMatrix/varlen_cycle_member_terminates
+=== RUN   TestStage2CypherCoverageMatrix/varlen_target_filter_keeps_multiplicity
+=== RUN   TestStage2CypherCoverageMatrix/varlen_incoming_direction
+=== RUN   TestStage2CypherCoverageMatrix/varlen_target_anchored_backward_seed
+=== RUN   TestStage2CypherCoverageMatrix/varlen_undirected
+=== RUN   TestStage2CypherCoverageMatrix/varlen_param_anchored_inline_property
+=== RUN   TestStage2CypherCoverageMatrix/varlen_length_p_reports_hop_depth
+=== RUN   TestStage2CypherCoverageMatrix/varlen_unbounded_stops_at_default_depth_10
+=== RUN   TestStage2CypherCoverageMatrix/varlen_explicit_range_reaches_full_chain
+=== RUN   TestStage2CypherCoverageMatrix/shortestpath_returns_one_row_per_min_depth_path
+=== RUN   TestStage2CypherCoverageMatrix/shortestpath_without_rel_types
+=== RUN   TestStage2CypherCoverageMatrix/shortestpath_unreachable_zero_rows
+=== RUN   TestStage2CypherCoverageMatrix/shortestpath_and_varlen_path_projection_fails
+=== RUN   TestStage2CypherCoverageMatrix/hard_limit_star_zero_lower_bound_rejected
+=== RUN   TestStage2CypherCoverageMatrix/hard_limit_unanchored_varlen_rejected
+=== RUN   TestStage2CypherCoverageMatrix/hard_limit_match_where_is_not_an_anchor
+=== RUN   TestStage2CypherCoverageMatrix/max_path_traversals_cap_20_truncates_to_bfs_prefix
+    stage2_cypher_test.go:1009: POCMETRIC|stage2|generated_sql_varlen_cap_probe|WITH RECURSIVE _vl1(start_id, end_id, depth, trail) AS ( SELECT e.from_id, e.to_id, 1, char(31) || e.from_id || char(30) || e.to_id || char(30) || e.kind || char(31) FROM edges e WHERE e.from_id IN (SELECT id FROM nodes seed_n WHERE seed_n.id = 'stage2:fan-root') AND e.kind = 'FAN' UNION ALL SELECT v.start_id, e.to_id, v.depth + 1, v.trail || char(31) || e.from_id || char(30) || e.to_id || char(30) || e.kind || char(31) FROM _vl1 v JOIN edges e ON e.from_id = v.end_id AND e.kind = 'FAN' WHERE v.depth < 3 AND instr(v.trail, char(31) || e.from_id || char(30) || e.to_id || char(30) || e.kind || char(31)) = 0 ) SELECT x.id AS "x.id" FROM nodes a JOIN (SELECT * FROM _vl1 LIMIT 20) _r1 ON _r1.start_id = a.id AND _r1.depth >= 1 JOIN nodes x ON x.id = _r1.end_id WHERE a.id = 'stage2:fan-root'
+=== RUN   TestStage2CypherCoverageMatrix/max_path_traversals_cap_21_admits_one_deep_path
+=== RUN   TestStage2CypherCoverageMatrix/max_path_traversals_uncapped_full_result
+=== RUN   TestStage2CypherCoverageMatrix/max_path_traversals_default_not_reached_at_fixture_scale
+=== RUN   TestStage2CypherCoverageMatrix/aggregation_grouped_count_and_collect
+=== RUN   TestStage2CypherCoverageMatrix/aggregation_global_count_and_collect
+=== RUN   TestStage2CypherCoverageMatrix/aggregation_numeric_sum_avg_min_max
+=== RUN   TestStage2CypherCoverageMatrix/aggregation_count_distinct
+=== RUN   TestStage2CypherCoverageMatrix/aggregation_sum_of_boolean_expression
+    stage2_cypher_test.go:1154: POCMETRIC|stage2|generated_sql_exists|SELECT d.id AS "d.id" FROM nodes d WHERE d.kind = 'Document' AND (EXISTS (SELECT 1 FROM edges _pe_r1 CROSS JOIN nodes _pe_t2 WHERE _pe_t2.kind = 'Chunk' AND _pe_r1.from_id = d.id AND _pe_t2.id = _pe_r1.to_id AND _pe_r1.kind = 'HAS_CHUNK'))
+=== RUN   TestStage2CypherCoverageMatrix/exists_pattern_filters_documents
+=== RUN   TestStage2CypherCoverageMatrix/exists_bare_path_predicate
+=== RUN   TestStage2CypherCoverageMatrix/exists_negated_finds_orphan_chunk
+    stage2_cypher_test.go:1179: POCMETRIC|stage2|generated_sql_pattern_comprehension|SELECT (SELECT json_group_array(c.id) FILTER (WHERE c.id IS NOT NULL) FROM edges _pc_r1 CROSS JOIN nodes c WHERE c.kind = 'Chunk' AND _pc_r1.from_id = d.id AND c.id = _pc_r1.to_id AND _pc_r1.kind = 'HAS_CHUNK') AS "ids" FROM nodes d WHERE d.kind = 'Document' AND (d.id = 'doc:kg')
+=== RUN   TestStage2CypherCoverageMatrix/pattern_comprehension_returns_json_array_text
+=== RUN   TestStage2CypherCoverageMatrix/pattern_comprehension_with_filter
+=== RUN   TestStage2CypherCoverageMatrix/pattern_comprehension_empty_returns_empty_array
+    stage2_cypher_test.go:1222: POCMETRIC|stage2|match|supported
+    stage2_cypher_test.go:1223: POCMETRIC|stage2|match_note|multi-type [:A|B], undirected -, incoming <- and diamond 2-hop compile to JOIN SQL and return exact hand-computed sets; middle nodes of a diamond keep row multiplicity (kg->db via graphdb and via vec returns 2 rows)
+    stage2_cypher_test.go:1222: POCMETRIC|stage2|optional_match|limited
+    stage2_cypher_test.go:1223: POCMETRIC|stage2|optional_match_note|compiles to LEFT JOIN with the optional WHERE folded into the ON clause; no-match yields NULL-extended rows and count()=0, but a filtered OPTIONAL MATCH null-extends once per pre-filter row (doc:kg, 3 chunks, 0 archived -> 3 NULL rows), unlike Neo4j's single NULL row per outer row
+    stage2_cypher_test.go:1222: POCMETRIC|stage2|with|limited
+    stage2_cypher_test.go:1223: POCMETRIC|stage2|with_note|single WITH aggregation + WHERE compiles to GROUP BY/HAVING and WITH project+filter+MATCH works, but filtering an aggregate alias in a second WITH stage compiles the aggregate into WHERE and SQLite rejects it: misuse of aggregate: COUNT()
+    stage2_cypher_test.go:1222: POCMETRIC|stage2|unwind|limited
+    stage2_cypher_test.go:1223: POCMETRIC|stage2|unwind_note|UNWIND compiles to CROSS JOIN json_each; bare UNWIND and filters in a top-level WHERE or WITH clause work (alias.value), but the canonical UNWIND alias referenced from a MATCH WHERE or inline {id: alias} compiles to a bare alias column and fails: no such column: cid (the compiler registers unwind aliases only after MATCH clauses are processed)
+    stage2_cypher_test.go:1222: POCMETRIC|stage2|varlen_path|limited
+    stage2_cypher_test.go:1223: POCMETRIC|stage2|varlen_path_note|fixed ranges, one-sided ranges, incoming, undirected and unbounded * execute with exact edge-simple path semantics and cycles terminate via the trail check; but unbounded * silently stops at depth 10, only inline {id:...} properties anchor (a match-level WHERE is ignored for anchoring), and RETURN of the path variable fails: no such column: _r1
+    stage2_cypher_test.go:1222: POCMETRIC|stage2|aggregation|supported
+    stage2_cypher_test.go:1223: POCMETRIC|stage2|aggregation_note|count, collect, sum, avg, min, max and count(DISTINCT) return exact values; collect over an empty group returns [] JSON text; avg comes back REAL, count/sum/min/max INTEGER
+    stage2_cypher_test.go:1222: POCMETRIC|stage2|exists|supported
+    stage2_cypher_test.go:1223: POCMETRIC|stage2|exists_note|EXISTS((a)-[:R]->(b)), bare path predicates and NOT EXISTS compile to correlated EXISTS subqueries with exact results
+    stage2_cypher_test.go:1222: POCMETRIC|stage2|pattern_comprehension|supported
+    stage2_cypher_test.go:1223: POCMETRIC|stage2|pattern_comprehension_note|[(a)-[:R]->(b) | expr] compiles to a correlated json_group_array scalar subquery returning JSON text; zero matches return [] (not NULL); the caller must unmarshal the JSON text
+    stage2_cypher_test.go:1240: POCMETRIC|stage2|limit_star_zero_lower_bound|rejected
+    stage2_cypher_test.go:1241: POCMETRIC|stage2|limit_star_zero_lower_bound_error|0-hop variable-length relationships (*0..) are not yet supported
+    stage2_cypher_test.go:1242: POCMETRIC|stage2|limit_unanchored_varlen|rejected
+    stage2_cypher_test.go:1243: POCMETRIC|stage2|limit_unanchored_varlen_error|variable-length traversal requires an anchored start or target node with property filters (e.g. {id: ...} or WHERE x.name = ...) to prevent full-graph traversal; node label alone (e.g. :Person) is not selective enough
+    stage2_cypher_test.go:1244: POCMETRIC|stage2|max_path_traversals_truncation|detected
+    stage2_cypher_test.go:1245: POCMETRIC|stage2|max_path_traversals_note|cap applied as (SELECT * FROM _vlN LIMIT cap) around the recursive CTE before the join; fan-out probe: 84 full paths, cap 20 -> exactly 20 rows (BFS prefix, deep rows silently dropped, no error or marker); detection requires re-running with a larger or disabled cap and comparing; a caller holding only the capped result cannot tell it apart from a complete one
+    stage2_cypher_test.go:1248: POCMETRIC|stage2|varlen_default_max_depth|10
+    stage2_cypher_test.go:1249: POCMETRIC|stage2|shortestpath_note|shortestPath compiles to a min-depth recursive CTE; length(p) returns one row per minimum-depth path (diamond kg->db: two rows of length 2, no dedupe); an unreachable target returns zero rows; projecting the path object itself (RETURN p) fails at execution: no such column: _r1
+    stage2_cypher_test.go:1260: POCMETRIC|stage2|mode|smoke
+    stage2_cypher_test.go:1261: POCMETRIC|stage2|features_supported|4
+    stage2_cypher_test.go:1262: POCMETRIC|stage2|features_limited|4
+    stage2_cypher_test.go:1263: POCMETRIC|stage2|features_unsupported|0
+    stage2_cypher_test.go:1264: POCMETRIC|stage2|cases_total|57
+    stage2_cypher_test.go:1265: POCMETRIC|stage2|cases_passed|57
+    stage2_cypher_test.go:1266: POCMETRIC|stage2|status|limited
+--- PASS: TestStage2CypherCoverageMatrix (0.05s)
+=== RUN   TestStage3ChineseFTS5Tokenizer
+    metrics.go:74: POCMETRIC|env|goos|darwin
+    metrics.go:74: POCMETRIC|env|goarch|arm64
+    metrics.go:74: POCMETRIC|env|ncpu|14
+    metrics.go:74: POCMETRIC|env|go_version|go1.26.4
+    metrics.go:74: POCMETRIC|env|cgo_enabled|false
+    metrics.go:74: POCMETRIC|env|race_enabled|false
+    metrics.go:74: POCMETRIC|env|cpu_model|Apple M4 Pro
+    metrics.go:74: POCMETRIC|env|mem_total_gb|48
+    metrics.go:74: POCMETRIC|env|mode|smoke
+    metrics.go:74: POCMETRIC|env|sqlite_version|3.53.3
+    metrics.go:74: POCMETRIC|env|sqlite_vec_version|v0.1.9
+    metrics.go:74: POCMETRIC|env|version_gosqlite.org|v0.14.0
+    metrics.go:74: POCMETRIC|env|version_modernc.org/sqlite|v1.54.0
+    metrics.go:74: POCMETRIC|env|version_github.com/vmikhailov/cypher-sql-go|v0.6.0
+    metrics.go:74: POCMETRIC|env|version_github.com/go-ego/gse|v1.3.3
+=== RUN   TestStage3ChineseFTS5Tokenizer/layer1_tokenizer_only
+=== RUN   TestStage3ChineseFTS5Tokenizer/layer1_tokenizer_only/layer1_exact_token_sequences
+=== RUN   TestStage3ChineseFTS5Tokenizer/layer1_tokenizer_only/layer1_short_words
+=== RUN   TestStage3ChineseFTS5Tokenizer/layer1_tokenizer_only/layer1_mixed_chinese_english
+=== RUN   TestStage3ChineseFTS5Tokenizer/layer1_tokenizer_only/layer1_punctuation_and_whitespace
+=== RUN   TestStage3ChineseFTS5Tokenizer/layer1_tokenizer_only/layer1_byte_spans_monotonic
+=== RUN   TestStage3ChineseFTS5Tokenizer/layer1_tokenizer_only/layer1_adapter_emits_tokenize_exactly
+=== RUN   TestStage3ChineseFTS5Tokenizer/layer2_pool_fts_queries
+=== RUN   TestStage3ChineseFTS5Tokenizer/layer2_pool_fts_queries/term_query_exact_hit_sets
+=== RUN   TestStage3ChineseFTS5Tokenizer/layer2_pool_fts_queries/term_query_implicit_and
+=== RUN   TestStage3ChineseFTS5Tokenizer/layer2_pool_fts_queries/term_query_explicit_and_or
+=== RUN   TestStage3ChineseFTS5Tokenizer/layer2_pool_fts_queries/term_query_bareword_is_implicit_phrase
+=== RUN   TestStage3ChineseFTS5Tokenizer/layer2_pool_fts_queries/phrase_match_and_miss
+=== RUN   TestStage3ChineseFTS5Tokenizer/layer2_pool_fts_queries/phrase_plan_example_misses_by_adjacency
+=== RUN   TestStage3ChineseFTS5Tokenizer/layer2_pool_fts_queries/term_query_segmentation_miss_classified
+    stage3_fts_test.go:893: POCMETRIC|stage3|segmentation_miss_query|中文全文:0_hits:attribution=segmentation
+=== RUN   TestStage3ChineseFTS5Tokenizer/layer2_pool_fts_queries/bm25_ordering_negative_ranks
+=== RUN   TestStage3ChineseFTS5Tokenizer/layer2_pool_fts_queries/bm25_half_corpus_idf_clamped
+=== RUN   TestStage3ChineseFTS5Tokenizer/layer2_pool_fts_queries/snippet_highlight_valid_utf8
+=== RUN   TestStage3ChineseFTS5Tokenizer/layer2_pool_fts_queries/typed_fts_open_reads_jieba_table
+    stage3_fts_test.go:1023: POCMETRIC|stage3|fts_typed_open_status|open_and_search_ok
+=== RUN   TestStage3ChineseFTS5Tokenizer/per_connection_tokenizer
+=== RUN   TestStage3ChineseFTS5Tokenizer/per_connection_tokenizer/per_connection_all_four_slots_index_and_match
+    stage3_fts_test.go:1082: POCMETRIC|stage3|pool_physical_connections_probed|4
+=== RUN   TestStage3ChineseFTS5Tokenizer/update_delete_sync
+=== RUN   TestStage3ChineseFTS5Tokenizer/update_delete_sync/update_swaps_old_terms_for_new
+=== RUN   TestStage3ChineseFTS5Tokenizer/update_delete_sync/delete_drops_all_hits
+=== RUN   TestStage3ChineseFTS5Tokenizer/negative_control
+=== RUN   TestStage3ChineseFTS5Tokenizer/negative_control/unregistered_tokenizer_name_rejected
+    stage3_fts_test.go:1192: POCMETRIC|stage3|negative_control_error|SQL logic error: no such tokenizer: stage3_nosuch (1)
+    stage3_fts_test.go:1193: POCMETRIC|stage3|negative_control_attribution|registration
+=== RUN   TestStage3ChineseFTS5Tokenizer/colocated_boundary_probe
+=== RUN   TestStage3ChineseFTS5Tokenizer/colocated_boundary_probe/colocated_overlap_tokenizer_breaks_phrase_adjacency
+    stage3_fts_test.go:1349: POCMETRIC|stage3|colocated_probe_detail|overlap table (compound + sub-words emitted sequentially, flags forced to 0): term queries all hit; phrase "知识 图谱" still matches row 1 (sub-words adjacent at positions 0,1); phrase "图谱 应用" misses row 1 and hits only row 2 (the whole-word token at position 2 breaks adjacency; the same text matches the jieba table); phrase "知识图谱 应用" matches because the query is tokenized by the same overlap tokenizer; emission 知识[0,6) 图谱[6,12) 知识图谱[0,12) 应用[12,18) — overlapping spans, no flag parameter to mark them colocated
+    stage3_fts_test.go:1355: POCMETRIC|stage3|colocated_note|gosqlite.org v0.14.0 cannot pass FTS5_TOKEN_COLOCATED (no flags in the Go emit callback; trampoline hardcodes xToken flags to 0), so tokenizers that emit overlapping spans shift FTS5 positions and break phrase adjacency across the overlap; keep custom tokenizers non-overlapping like the jieba adapter
+=== RUN   TestStage3ChineseFTS5Tokenizer/ae1_pool_concurrency
+=== RUN   TestStage3ChineseFTS5Tokenizer/ae1_pool_concurrency/ae1_concurrent_writes_queries_updates_deletes
+    stage3_fts_test.go:1528: POCMETRIC|stage3|concurrent_operations|300
+    stage3_fts_test.go:1529: POCMETRIC|stage3|ae1_goroutines|8
+    stage3_fts_test.go:1530: POCMETRIC|stage3|ae1_iterations|3
+    stage3_fts_test.go:1558: POCMETRIC|stage3|mode|smoke
+    stage3_fts_test.go:1559: POCMETRIC|stage3|tokenizer_layer_status|pass
+    stage3_fts_test.go:1560: POCMETRIC|stage3|pool_layer_status|pass
+    stage3_fts_test.go:1561: POCMETRIC|stage3|fault_attribution|none
+    stage3_fts_test.go:1562: POCMETRIC|stage3|tokenizer_name|jieba
+    stage3_fts_test.go:1563: POCMETRIC|stage3|segmenter_dict|zh_s
+    stage3_fts_test.go:1564: POCMETRIC|stage3|pool_connections|4
+    stage3_fts_test.go:1565: POCMETRIC|stage3|docs_indexed|10
+    stage3_fts_test.go:1566: POCMETRIC|stage3|term_query_status|pass
+    stage3_fts_test.go:1567: POCMETRIC|stage3|phrase_query_status|pass
+    stage3_fts_test.go:1568: POCMETRIC|stage3|bm25_status|pass
+    stage3_fts_test.go:1569: POCMETRIC|stage3|snippet_status|pass
+    stage3_fts_test.go:1570: POCMETRIC|stage3|update_sync_status|pass
+    stage3_fts_test.go:1571: POCMETRIC|stage3|delete_sync_status|pass
+    stage3_fts_test.go:1572: POCMETRIC|stage3|negative_control_status|pass
+    stage3_fts_test.go:1573: POCMETRIC|stage3|colocated_flag_supported|false
+    stage3_fts_test.go:1575: POCMETRIC|stage3|bm25_top_rank|-0.9158974782000349
+    stage3_fts_test.go:1578: POCMETRIC|stage3|segmentation_note|jieba document cut and query cut must agree: 中文全文 (中文+全文) misses documents carrying 全文检索 as one token; the plan's example phrase "知识图谱 实体关系" misses because adjacency breaks at 图谱->实体 (all four tokens exist in s3-02); multi-token barewords are implicit phrases (知识图谱 excludes documents holding 知识/图谱 non-adjacently); these are segmentation-layer outcomes — the queries ran without error, so they are not registration failures
+    stage3_fts_test.go:1583: POCMETRIC|stage3|bm25_note|bm25 is strictly negative only while matched documents are the minority; a term in half the documents clamps to ~-1e-6 (FTS5 replaces non-positive idf with 1e-6); document length is measured in tokens, so equal token counts tie exactly
+    stage3_fts_test.go:1587: POCMETRIC|stage3|cases_total|23
+    stage3_fts_test.go:1588: POCMETRIC|stage3|cases_passed|23
+    stage3_fts_test.go:1589: POCMETRIC|stage3|status|limited
+--- PASS: TestStage3ChineseFTS5Tokenizer (0.08s)
+=== RUN   TestStage4VectorRecallLatencyMemory
+    metrics.go:74: POCMETRIC|env|goos|darwin
+    metrics.go:74: POCMETRIC|env|goarch|arm64
+    metrics.go:74: POCMETRIC|env|ncpu|14
+    metrics.go:74: POCMETRIC|env|go_version|go1.26.4
+    metrics.go:74: POCMETRIC|env|cgo_enabled|false
+    metrics.go:74: POCMETRIC|env|race_enabled|false
+    metrics.go:74: POCMETRIC|env|cpu_model|Apple M4 Pro
+    metrics.go:74: POCMETRIC|env|mem_total_gb|48
+    metrics.go:74: POCMETRIC|env|mode|smoke
+    metrics.go:74: POCMETRIC|env|sqlite_version|3.53.3
+    metrics.go:74: POCMETRIC|env|sqlite_vec_version|v0.1.9
+    metrics.go:74: POCMETRIC|env|version_gosqlite.org|v0.14.0
+    metrics.go:74: POCMETRIC|env|version_modernc.org/sqlite|v1.54.0
+    metrics.go:74: POCMETRIC|env|version_github.com/vmikhailov/cypher-sql-go|v0.6.0
+    metrics.go:74: POCMETRIC|env|version_github.com/go-ego/gse|v1.3.3
+=== RUN   TestStage4VectorRecallLatencyMemory/corpus_ground_truth_repeatability
+=== RUN   TestStage4VectorRecallLatencyMemory/bulk_load
+=== RUN   TestStage4VectorRecallLatencyMemory/release_corpus_baseline
+=== RUN   TestStage4VectorRecallLatencyMemory/cold_queries
+=== RUN   TestStage4VectorRecallLatencyMemory/hot_queries
+=== RUN   TestStage4VectorRecallLatencyMemory/update_delete_knn
+=== RUN   TestStage4VectorRecallLatencyMemory/error_paths
+    stage4_vector_test.go:931: POCMETRIC|stage4|mode|smoke
+    stage4_vector_test.go:932: POCMETRIC|stage4|vectors_total|1000
+    stage4_vector_test.go:933: POCMETRIC|stage4|dim|1024
+    stage4_vector_test.go:934: POCMETRIC|stage4|query_count|50
+    stage4_vector_test.go:935: POCMETRIC|stage4|seed|20261214
+    stage4_vector_test.go:936: POCMETRIC|stage4|chunk_size|4096
+    stage4_vector_test.go:937: POCMETRIC|stage4|cache_size_kib|65536
+    stage4_vector_test.go:938: POCMETRIC|stage4|synchronous|NORMAL
+    stage4_vector_test.go:939: POCMETRIC|stage4|ground_truth_seconds|0.007
+    stage4_vector_test.go:940: POCMETRIC|stage4|write_seconds|0.045
+    stage4_vector_test.go:941: POCMETRIC|stage4|write_rate_per_sec|22185.6
+    stage4_vector_test.go:942: POCMETRIC|stage4|db_size_mb|16.1
+    stage4_vector_test.go:943: POCMETRIC|stage4|recall_at10_cold|1.0000
+    stage4_vector_test.go:944: POCMETRIC|stage4|recall_at10_hot|1.0000
+    stage4_vector_test.go:945: POCMETRIC|stage4|samples_cold|3
+    stage4_vector_test.go:946: POCMETRIC|stage4|samples_hot|50
+    stage4_vector_test.go:947: POCMETRIC|stage4|warmup_discarded|5
+    stage4_vector_test.go:948: POCMETRIC|stage4|repeatability_status|pass
+    stage4_vector_test.go:949: POCMETRIC|stage4|update_delete_status|pass
+    stage4_vector_test.go:950: POCMETRIC|stage4|error_paths_status|pass
+    stage4_vector_test.go:951: POCMETRIC|stage4|persisted_db|none
+    stage4_vector_test.go:953: POCMETRIC|stage4|latency_p50_ms_cold|5.319
+    stage4_vector_test.go:953: POCMETRIC|stage4|latency_p95_ms_cold|5.412
+    stage4_vector_test.go:953: POCMETRIC|stage4|latency_p99_ms_cold|5.412
+    stage4_vector_test.go:953: POCMETRIC|stage4|latency_samples_cold|3
+    stage4_vector_test.go:956: POCMETRIC|stage4|latency_p50_ms_hot|5.182
+    stage4_vector_test.go:956: POCMETRIC|stage4|latency_p95_ms_hot|5.438
+    stage4_vector_test.go:956: POCMETRIC|stage4|latency_p99_ms_hot|5.517
+    stage4_vector_test.go:956: POCMETRIC|stage4|latency_samples_hot|50
+    stage4_vector_test.go:958: POCMETRIC|stage4|mem_heap_alloc_build_peak_mb|115.8
+    stage4_vector_test.go:958: POCMETRIC|stage4|mem_rss_build_peak_mb|176.4
+    stage4_vector_test.go:959: POCMETRIC|stage4|mem_heap_alloc_baseline_mb|86.9
+    stage4_vector_test.go:959: POCMETRIC|stage4|mem_rss_baseline_mb|176.6
+    stage4_vector_test.go:960: POCMETRIC|stage4|mem_heap_alloc_query_peak_mb|87.7
+    stage4_vector_test.go:960: POCMETRIC|stage4|mem_rss_query_peak_mb|139.7
+    stage4_vector_test.go:963: POCMETRIC|stage4|mem_peak_rss_mb|202.1
+    stage4_vector_test.go:966: POCMETRIC|stage4|corpus_clusters|16
+    stage4_vector_test.go:967: POCMETRIC|stage4|cluster_noise|0.35
+    stage4_vector_test.go:968: POCMETRIC|stage4|tie_tolerance|1e-06
+    stage4_vector_test.go:969: POCMETRIC|stage4|queries_with_ties|0
+    stage4_vector_test.go:970: POCMETRIC|stage4|knn_distance_check|0.000000082
+    stage4_vector_test.go:971: POCMETRIC|stage4|db_path_tier|temp
+    stage4_vector_test.go:972: POCMETRIC|stage4|write_batches|1
+    stage4_vector_test.go:973: POCMETRIC|stage4|wal_checkpoints|1
+    stage4_vector_test.go:974: POCMETRIC|stage4|gt_workers|14
+    stage4_vector_test.go:975: POCMETRIC|stage4|status|pass
+--- PASS: TestStage4VectorRecallLatencyMemory (0.62s)
+=== RUN   TestStage4VectorErrorPaths
+--- PASS: TestStage4VectorErrorPaths (0.06s)
+=== RUN   TestStage4VectorKNNInsideTransaction
+=== RUN   TestStage4VectorKNNInsideTransaction/deferred_read_only
+=== RUN   TestStage4VectorKNNInsideTransaction/immediate_sees_uncommitted_row
+=== RUN   TestStage4VectorKNNInsideTransaction/exclusive_sees_uncommitted_row
+    stage4_vector_test.go:1055: POCMETRIC|stage4|knn_in_transaction_status|pass
+--- PASS: TestStage4VectorKNNInsideTransaction (0.07s)
+=== RUN   TestStage4VectorUpdateDelete
+--- PASS: TestStage4VectorUpdateDelete (0.08s)
+=== RUN   TestStage5HybridSearch
+=== RUN   TestStage5HybridSearch/happy_path_ae3
+    stage5_hybrid_test.go:595: POCMETRIC|stage5|rrf_k|60
+    stage5_hybrid_test.go:596: POCMETRIC|stage5|top_k_per_route|2
+    stage5_hybrid_test.go:597: POCMETRIC|stage5|dual_hit_rank|1
+    stage5_hybrid_test.go:598: POCMETRIC|stage5|dual_hit_score|0.032258
+    stage5_hybrid_test.go:599: POCMETRIC|stage5|dual_hit_fts_rank|2
+    stage5_hybrid_test.go:600: POCMETRIC|stage5|dual_hit_vec_rank|2
+    stage5_hybrid_test.go:601: POCMETRIC|stage5|fts_only_fused_rank|2
+    stage5_hybrid_test.go:602: POCMETRIC|stage5|vec_only_fused_rank|3
+    stage5_hybrid_test.go:606: POCMETRIC|stage5|rrf_formula_check|pass
+=== RUN   TestStage5HybridSearch/input_order_validation
+    stage5_hybrid_test.go:614: POCMETRIC|stage5|input_order_validation_status|pass
+=== RUN   TestStage5HybridSearch/hydration_shape_evidence
+    stage5_hybrid_test.go:766: POCMETRIC|stage5|hydration_shape|in_list
+    stage5_hybrid_test.go:767: POCMETRIC|stage5|hydration_cypher|MATCH (c:Chunk) WHERE c.id IN $chunk_ids OPTIONAL MATCH (d:Document)-[:HAS_CHUNK]->(c) OPTIONAL MATCH (c)-[:ABOUT]->(t:Topic) RETURN c.id, d.id, d.title, c.text, c.status, collect(t.id) AS topics, collect(t.name) AS topic_names
+    stage5_hybrid_test.go:768: POCMETRIC|stage5|hydration_plan_used|SEARCH c USING INDEX sqlite_autoindex_nodes_1 (id=?) || LIST SUBQUERY 1 || SCAN json_each VIRTUAL TABLE INDEX 1: || SEARCH _r1 USING COVERING INDEX idx_edges_to_kind_from (to_id=? AND kind=?) LEFT-JOIN || SEARCH d USING INDEX sqlite_autoindex_nodes_1 (id=?) LEFT-JOIN || SEARCH _r2 USING COVERING INDEX idx_edges_from_kind_to (from_id=? AND kind=?) LEFT-JOIN || SEARCH t USING INDEX sqlite_autoindex_nodes_1 (id=?) LEFT-JOIN || USE TEMP B-TREE FOR GROUP BY
+    stage5_hybrid_test.go:769: POCMETRIC|stage5|hydration_plan_unwind|SEARCH d USING INDEX idx_nodes_kind (kind=?) || SEARCH _r1 USING COVERING INDEX idx_edges_from_kind_to (from_id=? AND kind=?) || SEARCH c USING INDEX sqlite_autoindex_nodes_1 (id=?) || SEARCH _r2 USING COVERING INDEX idx_edges_from_kind_to (from_id=? AND kind=?) LEFT-JOIN || SEARCH t USING INDEX sqlite_autoindex_nodes_1 (id=?) LEFT-JOIN || SCAN cid VIRTUAL TABLE INDEX 1: || USE TEMP B-TREE FOR GROUP BY
+    stage5_hybrid_test.go:770: POCMETRIC|stage5|hydration_shape_note|WHERE c.id IN $chunk_ids drives the plan from the nodes PK over the id list with covering-index LEFT JOINs; the plan's literal UNWIND form scans the whole Document->Chunk pattern (SEARCH d USING INDEX idx_nodes_kind) and cross-joins json_each as the innermost loop; both return identical rows on the fixture list, but only shape E's OPTIONAL MATCH keeps a Document-less chunk (NULL document columns) — the inner-join shape silently drops it
+=== RUN   TestStage5HybridSearch/edge_fts_zero_hits
+=== RUN   TestStage5HybridSearch/edge_vector_zero_hits
+=== RUN   TestStage5HybridSearch/edge_both_routes_empty
+=== RUN   TestStage5HybridSearch/edge_disjoint_no_overlap
+=== RUN   TestStage5HybridSearch/orphan_search_id
+    stage5_hybrid_test.go:1055: POCMETRIC|stage5|orphans_injected|1
+    stage5_hybrid_test.go:1056: POCMETRIC|stage5|orphans_detected|1
+    stage5_hybrid_test.go:1060: POCMETRIC|stage5|orphan_error_reported|pass
+=== RUN   TestStage5HybridSearch/update_reindex
+=== RUN   TestStage5HybridSearch/scale_mapping_precision
+    stage5_hybrid_test.go:1208: POCMETRIC|stage5|scale_chunks|60
+    stage5_hybrid_test.go:1209: POCMETRIC|stage5|scale_queries|5
+    stage5_hybrid_test.go:1226: POCMETRIC|stage5|mode|smoke
+    stage5_hybrid_test.go:1227: POCMETRIC|stage5|mapping_total|90
+    stage5_hybrid_test.go:1228: POCMETRIC|stage5|mapping_resolved|90
+    stage5_hybrid_test.go:1229: POCMETRIC|stage5|mapping_precision|1.0000
+    stage5_hybrid_test.go:1230: POCMETRIC|stage5|hydration_status|pass
+    stage5_hybrid_test.go:1231: POCMETRIC|stage5|edge_cases_total|4
+    stage5_hybrid_test.go:1232: POCMETRIC|stage5|edge_cases_passed|4
+    stage5_hybrid_test.go:1233: POCMETRIC|stage5|update_reindex_status|pass
+    stage5_hybrid_test.go:1237: POCMETRIC|stage5|fts_query_mode|quoted_tokens_implicit_and
+    stage5_hybrid_test.go:1238: POCMETRIC|stage5|fts_query_note|the store derives the FTS5 MATCH expression from harness.Tokenize as double-quoted, space-joined tokens ("向量" "检索" for 向量检索): quoted tokens form an implicit AND, while the raw multi-token bareword would be an implicit PHRASE demanding adjacency; a query without word tokens skips the FTS route (an empty expression is an fts5 syntax error)
+    stage5_hybrid_test.go:1243: POCMETRIC|stage5|tie_break_note|fusion.RRF breaks exact score ties on fmt.Sprint(key) compared as a string: the AE3 single-route tie at 1/61 resolves search_id 2 (fts-only) before 3 (vec-only), and in general 10 sorts before 9 — the suite asserts the observed order
+    stage5_hybrid_test.go:1246: POCMETRIC|stage5|corpus_chunks|8
+    stage5_hybrid_test.go:1247: POCMETRIC|stage5|cases_total|10
+    stage5_hybrid_test.go:1248: POCMETRIC|stage5|cases_passed|10
+    stage5_hybrid_test.go:1249: POCMETRIC|stage5|status|pass
+--- PASS: TestStage5HybridSearch (0.61s)
+=== RUN   TestStage6TransactionConsistency
+    stage6_tx_test.go:304: POCMETRIC|stage6|typed_api_tx_boundary|not_joinable
+=== RUN   TestStage6TransactionConsistency/auditor_detects_injected_drift
+=== RUN   TestStage6TransactionConsistency/auditor_detects_injected_drift/pristine_passes
+=== RUN   TestStage6TransactionConsistency/auditor_detects_injected_drift/bijection_delete_mapping
+=== RUN   TestStage6TransactionConsistency/auditor_detects_injected_drift/edges_dangling_foreign_key_check
+=== RUN   TestStage6TransactionConsistency/auditor_detects_injected_drift/content_fts_text_tamper
+=== RUN   TestStage6TransactionConsistency/auditor_detects_injected_drift/content_vector_byte_tamper
+=== RUN   TestStage6TransactionConsistency/auditor_detects_injected_drift/integrity_shadow_content_tamper
+=== RUN   TestStage6TransactionConsistency/auditor_detects_injected_drift/snapshot_divergence
+    stage6_tx_test.go:458: POCMETRIC|stage6|auditor_status|pass
+=== RUN   TestStage6TransactionConsistency/path_b_happy_path
+=== RUN   TestStage6TransactionConsistency/path_b_fault_matrix
+    stage6_tx_test.go:606: POCMETRIC|stage6|path_b_steps_create|chunk_node,graph_edges,mapping,fts,vector
+=== RUN   TestStage6TransactionConsistency/path_b_fault_matrix/create_fault_at_chunk_node
+=== RUN   TestStage6TransactionConsistency/path_b_fault_matrix/create_fault_at_graph_edges
+=== RUN   TestStage6TransactionConsistency/path_b_fault_matrix/create_fault_at_mapping
+=== RUN   TestStage6TransactionConsistency/path_b_fault_matrix/create_fault_at_fts
+=== RUN   TestStage6TransactionConsistency/path_b_fault_matrix/create_fault_at_vector
+    stage6_tx_test.go:606: POCMETRIC|stage6|path_b_steps_update|node_properties,fts,vector
+=== RUN   TestStage6TransactionConsistency/path_b_fault_matrix/update_fault_at_node_properties
+=== RUN   TestStage6TransactionConsistency/path_b_fault_matrix/update_fault_at_fts
+=== RUN   TestStage6TransactionConsistency/path_b_fault_matrix/update_fault_at_vector
+    stage6_tx_test.go:606: POCMETRIC|stage6|path_b_steps_delete|fts,vector,mapping,edges_delete,node_delete
+=== RUN   TestStage6TransactionConsistency/path_b_fault_matrix/delete_fault_at_fts
+=== RUN   TestStage6TransactionConsistency/path_b_fault_matrix/delete_fault_at_vector
+=== RUN   TestStage6TransactionConsistency/path_b_fault_matrix/delete_fault_at_mapping
+=== RUN   TestStage6TransactionConsistency/path_b_fault_matrix/delete_fault_at_edges_delete
+=== RUN   TestStage6TransactionConsistency/path_b_fault_matrix/delete_fault_at_node_delete
+    stage6_tx_test.go:708: POCMETRIC|stage6|path_b_create_faults_total|5
+    stage6_tx_test.go:709: POCMETRIC|stage6|path_b_create_faults_passed|5
+    stage6_tx_test.go:710: POCMETRIC|stage6|path_b_update_faults_total|3
+    stage6_tx_test.go:711: POCMETRIC|stage6|path_b_update_faults_passed|3
+    stage6_tx_test.go:712: POCMETRIC|stage6|path_b_delete_faults_total|5
+    stage6_tx_test.go:713: POCMETRIC|stage6|path_b_delete_faults_passed|5
+    stage6_tx_test.go:714: POCMETRIC|stage6|path_b_faults_total|13
+    stage6_tx_test.go:715: POCMETRIC|stage6|path_b_faults_passed|13
+    stage6_tx_test.go:716: POCMETRIC|stage6|path_b_zero_drift|true
+=== RUN   TestStage6TransactionConsistency/path_b_begin_immediate_evidence
+    stage6_tx_test.go:773: POCMETRIC|stage6|path_b_begin_lock_ms|105
+    stage6_tx_test.go:774: POCMETRIC|stage6|path_b_begin_lock_status|pass
+    stage6_tx_test.go:741: POCMETRIC|stage6|path_b_begin_mode|immediate
+    stage6_tx_test.go:742: POCMETRIC|stage6|path_b_in_tx_vec0_note|in-tx UPDATE and DELETE+INSERT visible to same-tx KNN at rank 1 (distance 0); rollback restores the pre-tx bytes
+=== RUN   TestStage6TransactionConsistency/path_a1_self_deadlock
+    stage6_tx_test.go:850: POCMETRIC|stage6|path_a1_status|self_deadlock_reproduced
+    stage6_tx_test.go:852: POCMETRIC|stage6|path_a1_error|database is locked (5) (SQLITE_BUSY)
+    stage6_tx_test.go:856: POCMETRIC|stage6|path_a1_elapsed_ms|106
+    stage6_tx_test.go:858: POCMETRIC|stage6|path_a1_fts_error|database is locked (5) (SQLITE_BUSY)
+    stage6_tx_test.go:860: POCMETRIC|stage6|path_a1_fts_elapsed_ms|104
+    stage6_tx_test.go:862: POCMETRIC|stage6|path_a1_deferred_snapshot_error|typed=<nil> caller=database is locked (517)
+    stage6_tx_test.go:866: POCMETRIC|stage6|path_a1_single_conn_error|context deadline exceeded | tx.Rollback: sql: transaction has already been committed or rolled back
+=== RUN   TestStage6TransactionConsistency/path_a2_drift
+=== RUN   TestStage6TransactionConsistency/path_a2_drift/forward_typed_commits_then_caller_rolls_back
+=== RUN   TestStage6TransactionConsistency/path_a2_drift/reverse_graph_commits_then_vector_fails
+    stage6_tx_test.go:1146: POCMETRIC|stage6|path_a2_status|drift_detected
+    stage6_tx_test.go:1147: POCMETRIC|stage6|path_a2_orphan_rows|3
+    stage6_tx_test.go:1148: POCMETRIC|stage6|path_a2_classification|expected typed API transaction boundary: typed writes commit independently of the caller's *sql.Tx
+=== RUN   TestStage6TransactionConsistency/constraint_rollback
+    stage6_tx_test.go:1167: POCMETRIC|stage6|constraint_rollback_status|pass
+=== RUN   TestStage6TransactionConsistency/concurrent_rmw
+    stage6_tx_test.go:1359: POCMETRIC|stage6|concurrent_rmw_queued_ms|237
+    stage6_tx_test.go:1415: POCMETRIC|stage6|concurrent_rmw_timeout_error|store: begin update: database is locked (5) (SQLITE_BUSY)
+    stage6_tx_test.go:1265: POCMETRIC|stage6|concurrent_rmw_status|pass
+    stage6_tx_test.go:1266: POCMETRIC|stage6|concurrent_rmw_conflicts|1
+    stage6_tx_test.go:1448: POCMETRIC|stage6|mode|smoke
+    stage6_tx_test.go:1449: POCMETRIC|stage6|cases_total|8
+    stage6_tx_test.go:1450: POCMETRIC|stage6|cases_passed|8
+    stage6_tx_test.go:1451: POCMETRIC|stage6|status|pass
+--- PASS: TestStage6TransactionConsistency (3.67s)
+=== RUN   TestStage7Performance
+    stage7_perf_test.go:811: POCMETRIC|stage7|nodes_total|1000
+    stage7_perf_test.go:812: POCMETRIC|stage7|edges_total|2800
+    stage7_perf_test.go:813: POCMETRIC|stage7|vectors_total|800
+    stage7_perf_test.go:814: POCMETRIC|stage7|docs_total|100
+    stage7_perf_test.go:815: POCMETRIC|stage7|chunks_total|800
+    stage7_perf_test.go:816: POCMETRIC|stage7|topics_total|100
+    stage7_perf_test.go:817: POCMETRIC|stage7|topic_out_degree|4
+    stage7_perf_test.go:818: POCMETRIC|stage7|build_seconds|0.095
+    stage7_perf_test.go:819: POCMETRIC|stage7|samples_per_query|30
+    stage7_perf_test.go:820: POCMETRIC|stage7|max_open_conns|32
+    stage7_perf_test.go:821: POCMETRIC|stage7|per_goroutine_ops|4
+    stage7_perf_test.go:822: POCMETRIC|stage7|write_cadence_ms|25
+    stage7_perf_test.go:823: POCMETRIC|stage7|hybrid_scale_note|hybrid recall runs over the 800-vector stage 7 corpus, not stage 4's standalone vector corpus
+=== RUN   TestStage7Performance/wal_resident_reads
+    stage7_perf_test.go:834: POCMETRIC|stage7|hybrid_wal_resident_p50_ms|5.966
+    stage7_perf_test.go:834: POCMETRIC|stage7|hybrid_wal_resident_p95_ms|6.279
+    stage7_perf_test.go:834: POCMETRIC|stage7|hybrid_wal_resident_p99_ms|6.752
+    stage7_perf_test.go:834: POCMETRIC|stage7|hybrid_wal_resident_samples|30
+    stage7_perf_test.go:843: POCMETRIC|stage7|build_wal_busy|0
+    stage7_perf_test.go:844: POCMETRIC|stage7|build_wal_frames|0
+    stage7_perf_test.go:845: POCMETRIC|stage7|build_wal_backfilled_frames|0
+=== RUN   TestStage7Performance/dataset
+=== RUN   TestStage7Performance/hops
+=== RUN   TestStage7Performance/hops/hop1
+    stage7_perf_test.go:864: POCMETRIC|stage7|hop1_rows|4
+    stage7_perf_test.go:864: POCMETRIC|stage7|hop1_truncated|false
+    stage7_perf_test.go:864: POCMETRIC|stage7|hop1_compile_p50_us|8.7
+    stage7_perf_test.go:864: POCMETRIC|stage7|hop1_exec_p50_ms|0.290
+    stage7_perf_test.go:864: POCMETRIC|stage7|hop1_exec_p95_ms|0.333
+    stage7_perf_test.go:864: POCMETRIC|stage7|hop1_exec_p99_ms|0.378
+    stage7_perf_test.go:864: POCMETRIC|stage7|hop1_exec_samples|30
+    stage7_perf_test.go:864: POCMETRIC|stage7|hop1_qps|3393.47
+=== RUN   TestStage7Performance/hops/hop2
+    stage7_perf_test.go:864: POCMETRIC|stage7|hop2_rows|16
+    stage7_perf_test.go:864: POCMETRIC|stage7|hop2_truncated|false
+    stage7_perf_test.go:864: POCMETRIC|stage7|hop2_compile_p50_us|8.3
+    stage7_perf_test.go:864: POCMETRIC|stage7|hop2_exec_p50_ms|0.368
+    stage7_perf_test.go:864: POCMETRIC|stage7|hop2_exec_p95_ms|0.436
+    stage7_perf_test.go:864: POCMETRIC|stage7|hop2_exec_p99_ms|0.460
+    stage7_perf_test.go:864: POCMETRIC|stage7|hop2_exec_samples|30
+    stage7_perf_test.go:864: POCMETRIC|stage7|hop2_qps|2641.97
+=== RUN   TestStage7Performance/hops/hop3
+    stage7_perf_test.go:864: POCMETRIC|stage7|hop3_rows|64
+    stage7_perf_test.go:864: POCMETRIC|stage7|hop3_truncated|false
+    stage7_perf_test.go:864: POCMETRIC|stage7|hop3_compile_p50_us|7.3
+    stage7_perf_test.go:864: POCMETRIC|stage7|hop3_exec_p50_ms|0.532
+    stage7_perf_test.go:864: POCMETRIC|stage7|hop3_exec_p95_ms|0.639
+    stage7_perf_test.go:864: POCMETRIC|stage7|hop3_exec_p99_ms|0.668
+    stage7_perf_test.go:864: POCMETRIC|stage7|hop3_exec_samples|30
+    stage7_perf_test.go:864: POCMETRIC|stage7|hop3_qps|1822.89
+=== RUN   TestStage7Performance/hops/hop5
+    stage7_perf_test.go:864: POCMETRIC|stage7|hop5_rows|1024
+    stage7_perf_test.go:864: POCMETRIC|stage7|hop5_truncated|false
+    stage7_perf_test.go:864: POCMETRIC|stage7|hop5_compile_p50_us|7.9
+    stage7_perf_test.go:864: POCMETRIC|stage7|hop5_exec_p50_ms|3.998
+    stage7_perf_test.go:864: POCMETRIC|stage7|hop5_exec_p95_ms|4.167
+    stage7_perf_test.go:864: POCMETRIC|stage7|hop5_exec_p99_ms|4.230
+    stage7_perf_test.go:864: POCMETRIC|stage7|hop5_exec_samples|30
+    stage7_perf_test.go:864: POCMETRIC|stage7|hop5_qps|250.64
+=== RUN   TestStage7Performance/five_hop_no_truncation
+    stage7_perf_test.go:884: POCMETRIC|stage7|hop5_distinct_endpoints|16
+=== RUN   TestStage7Performance/filter_json_vs_promoted
+    stage7_perf_test.go:956: POCMETRIC|stage7|filter_matched_rows|25
+    stage7_perf_test.go:957: POCMETRIC|stage7|filter_selectivity|0.0312
+    stage7_perf_test.go:958: POCMETRIC|stage7|filter_json_plan|SCAN c
+    stage7_perf_test.go:959: POCMETRIC|stage7|filter_promoted_plan|SEARCH c USING INDEX idx_nodes_kind (kind=? AND tier=?)
+    stage7_perf_test.go:960: POCMETRIC|stage7|filter_json_p50_ms|0.323
+    stage7_perf_test.go:960: POCMETRIC|stage7|filter_json_p95_ms|0.399
+    stage7_perf_test.go:960: POCMETRIC|stage7|filter_json_p99_ms|0.431
+    stage7_perf_test.go:960: POCMETRIC|stage7|filter_json_samples|30
+    stage7_perf_test.go:961: POCMETRIC|stage7|filter_promoted_p50_ms|0.016
+    stage7_perf_test.go:961: POCMETRIC|stage7|filter_promoted_p95_ms|0.019
+    stage7_perf_test.go:961: POCMETRIC|stage7|filter_promoted_p99_ms|0.022
+    stage7_perf_test.go:961: POCMETRIC|stage7|filter_promoted_samples|30
+    stage7_perf_test.go:962: POCMETRIC|stage7|filter_speedup_p50|19.72
+=== RUN   TestStage7Performance/hybrid_recall
+    stage7_perf_test.go:995: POCMETRIC|stage7|hybrid_corpus_vectors|800
+    stage7_perf_test.go:996: POCMETRIC|stage7|hybrid_p50_ms|5.914
+    stage7_perf_test.go:996: POCMETRIC|stage7|hybrid_p95_ms|6.176
+    stage7_perf_test.go:996: POCMETRIC|stage7|hybrid_p99_ms|6.286
+    stage7_perf_test.go:996: POCMETRIC|stage7|hybrid_samples|30
+    stage7_perf_test.go:998: POCMETRIC|stage7|hybrid_qps|169.41
+    stage7_perf_test.go:999: POCMETRIC|stage7|hybrid_fts_p50_ms|0.690
+    stage7_perf_test.go:1000: POCMETRIC|stage7|hybrid_knn_p50_ms|4.742
+=== RUN   TestStage7Performance/concurrent_read
+=== RUN   TestStage7Performance/concurrent_read/read8
+    stage7_perf_test.go:1008: POCMETRIC|stage7|read8_p50_ms|35.861
+    stage7_perf_test.go:1008: POCMETRIC|stage7|read8_p95_ms|48.256
+    stage7_perf_test.go:1008: POCMETRIC|stage7|read8_p99_ms|48.522
+    stage7_perf_test.go:1008: POCMETRIC|stage7|read8_samples|32
+    stage7_perf_test.go:1008: POCMETRIC|stage7|read8_qps|226.56
+    stage7_perf_test.go:1008: POCMETRIC|stage7|read8_error_rate|0.0000
+    stage7_perf_test.go:1008: POCMETRIC|stage7|read8_busy_errors|0
+=== RUN   TestStage7Performance/concurrent_read/read16
+    stage7_perf_test.go:1008: POCMETRIC|stage7|read16_p50_ms|78.259
+    stage7_perf_test.go:1008: POCMETRIC|stage7|read16_p95_ms|94.824
+    stage7_perf_test.go:1008: POCMETRIC|stage7|read16_p99_ms|100.898
+    stage7_perf_test.go:1008: POCMETRIC|stage7|read16_samples|64
+    stage7_perf_test.go:1008: POCMETRIC|stage7|read16_qps|202.39
+    stage7_perf_test.go:1008: POCMETRIC|stage7|read16_error_rate|0.0000
+    stage7_perf_test.go:1008: POCMETRIC|stage7|read16_busy_errors|0
+=== RUN   TestStage7Performance/concurrent_read/read32
+    stage7_perf_test.go:1008: POCMETRIC|stage7|read32_p50_ms|146.482
+    stage7_perf_test.go:1008: POCMETRIC|stage7|read32_p95_ms|217.057
+    stage7_perf_test.go:1008: POCMETRIC|stage7|read32_p99_ms|222.923
+    stage7_perf_test.go:1008: POCMETRIC|stage7|read32_samples|128
+    stage7_perf_test.go:1008: POCMETRIC|stage7|read32_qps|201.69
+    stage7_perf_test.go:1008: POCMETRIC|stage7|read32_error_rate|0.0000
+    stage7_perf_test.go:1008: POCMETRIC|stage7|read32_busy_errors|0
+=== RUN   TestStage7Performance/concurrent_read_write
+=== RUN   TestStage7Performance/concurrent_read_write/rw8
+    stage7_perf_test.go:1026: POCMETRIC|stage7|rw8_p50_ms|37.272
+    stage7_perf_test.go:1026: POCMETRIC|stage7|rw8_p95_ms|46.784
+    stage7_perf_test.go:1026: POCMETRIC|stage7|rw8_p99_ms|48.112
+    stage7_perf_test.go:1026: POCMETRIC|stage7|rw8_samples|32
+    stage7_perf_test.go:1026: POCMETRIC|stage7|rw8_qps|230.21
+    stage7_perf_test.go:1026: POCMETRIC|stage7|rw8_error_rate|0.0000
+    stage7_perf_test.go:1026: POCMETRIC|stage7|rw8_busy_errors|0
+    stage7_perf_test.go:1028: POCMETRIC|stage7|rw8_write_tx_total|5
+    stage7_perf_test.go:1028: POCMETRIC|stage7|rw8_write_tx_failed|0
+    stage7_perf_test.go:1028: POCMETRIC|stage7|rw8_write_busy_errors|0
+=== RUN   TestStage7Performance/concurrent_read_write/rw16
+    stage7_perf_test.go:1026: POCMETRIC|stage7|rw16_p50_ms|80.152
+    stage7_perf_test.go:1026: POCMETRIC|stage7|rw16_p95_ms|100.000
+    stage7_perf_test.go:1026: POCMETRIC|stage7|rw16_p99_ms|107.069
+    stage7_perf_test.go:1026: POCMETRIC|stage7|rw16_samples|64
+    stage7_perf_test.go:1026: POCMETRIC|stage7|rw16_qps|208.93
+    stage7_perf_test.go:1026: POCMETRIC|stage7|rw16_error_rate|0.0000
+    stage7_perf_test.go:1026: POCMETRIC|stage7|rw16_busy_errors|0
+    stage7_perf_test.go:1028: POCMETRIC|stage7|rw16_write_tx_total|12
+    stage7_perf_test.go:1028: POCMETRIC|stage7|rw16_write_tx_failed|0
+    stage7_perf_test.go:1028: POCMETRIC|stage7|rw16_write_busy_errors|0
+=== RUN   TestStage7Performance/concurrent_read_write/rw32
+    stage7_perf_test.go:1026: POCMETRIC|stage7|rw32_p50_ms|141.788
+    stage7_perf_test.go:1026: POCMETRIC|stage7|rw32_p95_ms|230.417
+    stage7_perf_test.go:1026: POCMETRIC|stage7|rw32_p99_ms|255.356
+    stage7_perf_test.go:1026: POCMETRIC|stage7|rw32_samples|128
+    stage7_perf_test.go:1026: POCMETRIC|stage7|rw32_qps|202.19
+    stage7_perf_test.go:1026: POCMETRIC|stage7|rw32_error_rate|0.0000
+    stage7_perf_test.go:1026: POCMETRIC|stage7|rw32_busy_errors|0
+    stage7_perf_test.go:1028: POCMETRIC|stage7|rw32_write_tx_total|22
+    stage7_perf_test.go:1028: POCMETRIC|stage7|rw32_write_tx_failed|0
+    stage7_perf_test.go:1028: POCMETRIC|stage7|rw32_write_busy_errors|0
+=== RUN   TestStage7Performance/rw32_after_checkpoint
+    stage7_perf_test.go:1049: POCMETRIC|stage7|rw32_after_checkpoint_p50_ms|135.179
+    stage7_perf_test.go:1049: POCMETRIC|stage7|rw32_after_checkpoint_p95_ms|240.324
+    stage7_perf_test.go:1049: POCMETRIC|stage7|rw32_after_checkpoint_p99_ms|269.291
+    stage7_perf_test.go:1049: POCMETRIC|stage7|rw32_after_checkpoint_samples|128
+    stage7_perf_test.go:1049: POCMETRIC|stage7|rw32_after_checkpoint_qps|207.58
+    stage7_perf_test.go:1049: POCMETRIC|stage7|rw32_after_checkpoint_error_rate|0.0000
+    stage7_perf_test.go:1049: POCMETRIC|stage7|rw32_after_checkpoint_busy_errors|0
+    stage7_perf_test.go:1051: POCMETRIC|stage7|rw32_after_checkpoint_write_tx_total|23
+    stage7_perf_test.go:1051: POCMETRIC|stage7|rw32_after_checkpoint_write_tx_failed|0
+    stage7_perf_test.go:1051: POCMETRIC|stage7|rw32_after_checkpoint_write_busy_errors|0
+=== RUN   TestStage7Performance/wal_growth_penalty
+    stage7_perf_test.go:1103: POCMETRIC|stage7|wal_growth_knn_p50_ms_commits_0|4.983
+    stage7_perf_test.go:1110: POCMETRIC|stage7|wal_growth_knn_p50_ms_commits_100|4.925
+    stage7_perf_test.go:1117: POCMETRIC|stage7|wal_growth_wal_busy_commits_100|0
+    stage7_perf_test.go:1118: POCMETRIC|stage7|wal_growth_wal_frames_commits_100|1083
+    stage7_perf_test.go:1110: POCMETRIC|stage7|wal_growth_knn_p50_ms_commits_200|5.740
+    stage7_perf_test.go:1117: POCMETRIC|stage7|wal_growth_wal_busy_commits_200|0
+    stage7_perf_test.go:1118: POCMETRIC|stage7|wal_growth_wal_frames_commits_200|1999
+    stage7_perf_test.go:1110: POCMETRIC|stage7|wal_growth_knn_p50_ms_commits_400|8.382
+    stage7_perf_test.go:1117: POCMETRIC|stage7|wal_growth_wal_busy_commits_400|0
+    stage7_perf_test.go:1118: POCMETRIC|stage7|wal_growth_wal_frames_commits_400|3835
+    stage7_perf_test.go:1123: POCMETRIC|stage7|wal_growth_slowdown_factor|1.68
+    stage7_perf_test.go:1132: POCMETRIC|stage7|wal_growth_recovered_knn_p50_ms|4.881
+    stage7_perf_test.go:1146: POCMETRIC|stage7|read8_speedup|1.34
+    stage7_perf_test.go:1146: POCMETRIC|stage7|read16_speedup|1.19
+    stage7_perf_test.go:1146: POCMETRIC|stage7|read32_speedup|1.19
+    stage7_perf_test.go:1151: POCMETRIC|stage7|read_throughput_peak_readers|8
+    stage7_perf_test.go:1152: POCMETRIC|stage7|read_throughput_peak_speedup|1.34
+    stage7_perf_test.go:1161: POCMETRIC|stage7|mode|smoke
+    stage7_perf_test.go:1162: POCMETRIC|stage7|cases_total|10
+    stage7_perf_test.go:1163: POCMETRIC|stage7|cases_passed|10
+    stage7_perf_test.go:1164: POCMETRIC|stage7|status|pass
+--- PASS: TestStage7Performance (4.02s)
+PASS
+ok  	github.com/openfoundry/poc	9.946s
