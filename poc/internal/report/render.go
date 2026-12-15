@@ -846,7 +846,7 @@ func (r *renderer) decision() {
 	}
 	r.p("")
 	if d.Go && len(d.Conditions) > 0 {
-		r.p("落地条件：第 10 节列出的全部限制与风险，其中前 %d 条是架构层面的硬约束，落地方案必须逐条满足。", len(d.Conditions))
+		r.p("落地条件：第 10 节列出的全部限制与风险。其中前 %d 条来自实测，是落地方案必须逐条回应的约束、成本和待补验证项；其余是测量本身的局限。", len(d.Conditions))
 		r.p("")
 	}
 }
