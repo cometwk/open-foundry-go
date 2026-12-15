@@ -525,40 +525,15 @@ func stage3MustID(t *testing.T, ctx context.Context, db *harness.DB, nodeID stri
 	return id
 }
 
-// stage3AE1RowHits reports whether MATCH query returns rowid. Safe for the
+// stage3AE1Matches returns every rowid MATCH query returns. Safe for the
 // AE1 worker goroutines: it only uses t.Errorf, never t.Fatalf.
-func stage3AE1RowHits(t *testing.T, db *harness.DB, query string, rowid int64) bool {
+func stage3AE1Matches(t *testing.T, db *harness.DB, query string) []int64 {
 	t.Helper()
 	rows, err := db.QueryContext(context.Background(),
 		"SELECT rowid FROM "+harness.FTSTable+" WHERE "+harness.FTSTable+" MATCH ?", query)
 	if err != nil {
 		t.Errorf("MATCH %q: %v", query, err)
-		return false
-	}
-	defer rows.Close()
-	found := false
-	for rows.Next() {
-		var id int64
-		if err := rows.Scan(&id); err != nil {
-			t.Errorf("scan: %v", err)
-			return false
-		}
-		if id == rowid {
-			found = true
-		}
-	}
-	return found
-}
-
-// stage3AE1OnlyRow asserts the goroutine-private query hits exactly rowid and
-// nothing else — the digit token makes each goroutine's live row unique.
-func stage3AE1OnlyRow(t *testing.T, db *harness.DB, query string, rowid int64) bool {
-	t.Helper()
-	rows, err := db.QueryContext(context.Background(),
-		"SELECT rowid FROM "+harness.FTSTable+" WHERE "+harness.FTSTable+" MATCH ?", query)
-	if err != nil {
-		t.Errorf("MATCH %q: %v", query, err)
-		return false
+		return nil
 	}
 	defer rows.Close()
 	var got []int64
@@ -566,10 +541,24 @@ func stage3AE1OnlyRow(t *testing.T, db *harness.DB, query string, rowid int64) b
 		var id int64
 		if err := rows.Scan(&id); err != nil {
 			t.Errorf("scan: %v", err)
-			return false
+			return nil
 		}
 		got = append(got, id)
 	}
+	return got
+}
+
+// stage3AE1RowHits reports whether MATCH query returns rowid.
+func stage3AE1RowHits(t *testing.T, db *harness.DB, query string, rowid int64) bool {
+	t.Helper()
+	return slices.Contains(stage3AE1Matches(t, db, query), rowid)
+}
+
+// stage3AE1OnlyRow asserts the goroutine-private query hits exactly rowid and
+// nothing else — the digit token makes each goroutine's live row unique.
+func stage3AE1OnlyRow(t *testing.T, db *harness.DB, query string, rowid int64) bool {
+	t.Helper()
+	got := stage3AE1Matches(t, db, query)
 	return len(got) == 1 && got[0] == rowid
 }
 

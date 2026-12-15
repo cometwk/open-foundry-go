@@ -360,12 +360,7 @@ func stage7Count(ctx context.Context, q harness.DBTX) (stage7Counts, error) {
 
 // stage7MustCompile compiles cypher with params under cfg.
 func stage7MustCompile(tb testing.TB, cypher string, params map[string]any, cfg cyphersql.SchemaConfig) *cyphersql.CompiledQuery {
-	tb.Helper()
-	q, err := cyphersql.CompileWithOptions(cypher, params, cfg)
-	if err != nil {
-		tb.Fatalf("stage7: compile %q: %v", cypher, err)
-	}
-	return q
+	return mustCompileAction(tb, "stage7: compile", cypher, params, cfg)
 }
 
 // stage7HopCypher is the anchored h-hop traversal of the topic ring.
@@ -413,8 +408,8 @@ func stage7StringIDs(ctx context.Context, q harness.DBTX, sqlText string, args .
 }
 
 // stage7Plan flattens EXPLAIN QUERY PLAN of sqlText to one line.
-func stage7Plan(ctx context.Context, q harness.DBTX, sqlText string) (string, error) {
-	rows, err := q.QueryContext(ctx, "EXPLAIN QUERY PLAN "+sqlText)
+func stage7Plan(ctx context.Context, q harness.DBTX, sqlText string, args ...any) (string, error) {
+	rows, err := q.QueryContext(ctx, "EXPLAIN QUERY PLAN "+sqlText, args...)
 	if err != nil {
 		return "", err
 	}
@@ -1100,14 +1095,14 @@ func TestStage7Performance(t *testing.T) {
 		}
 
 		base := knn("before any commit")
-		harness.EmitValue(t, report.Stage7, "wal_growth_knn_p50_ms_commits_0", harness.Millis(base))
+		harness.EmitValue(t, report.Stage7, fmt.Sprintf(report.S7WalGrowthKNNP50MS, 0), harness.Millis(base))
 		last := base
 		total := 0
 		for _, step := range stage7GrowthSteps() {
 			commits(step)
 			total += step
 			last = knn(fmt.Sprintf("after %d commits", total))
-			harness.Emit(t, report.Stage7, fmt.Sprintf("wal_growth_knn_p50_ms_commits_%d", total), harness.Millis(last))
+			harness.Emit(t, report.Stage7, fmt.Sprintf(report.S7WalGrowthKNNP50MS, total), harness.Millis(last))
 			// A passive checkpoint reports the WAL state; it cannot pass the
 			// blocker's snapshot.
 			busy, frames, _, err := stage7Checkpoint(ctx, db, "PASSIVE")

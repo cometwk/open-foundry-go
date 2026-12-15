@@ -305,7 +305,9 @@ func firstLine(s string) string {
 	return s
 }
 
-func placeholders(n int) string {
+// Placeholders renders n comma-separated "?" bind placeholders — the IN
+// list of batched lookups.
+func Placeholders(n int) string {
 	return strings.TrimSuffix(strings.Repeat("?, ", n), ", ")
 }
 

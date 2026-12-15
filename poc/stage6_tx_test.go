@@ -222,17 +222,6 @@ func stage6OpenFixture(t *testing.T, ctx context.Context, opts ...harness.Option
 	return db
 }
 
-// stage6Axis returns the dim-dimensional unit vector along axis idx. It is
-// used only for in-transaction vec0 write probes where the asserted row
-// carries the vector itself (self-distance 0 pins rank 1); it is never used
-// as a KNN probe against hash-vector rows, whose tie-break is arbitrary
-// (see the file header).
-func stage6Axis(dim, idx int) []float32 {
-	v := make([]float32, dim)
-	v[idx] = 1
-	return v
-}
-
 // stage6Status renders pass | fail from a verdict, never hard-coded.
 func stage6Status(ok bool) string {
 	if ok {
@@ -403,7 +392,7 @@ func TestStage6TransactionConsistency(t *testing.T) {
 
 		audit("content_vector_byte_tamper", func(t *testing.T) {
 			db := stage6OpenFixture(t, ctx)
-			bogus := stage6Axis(db.Opts.VectorDim, 5)
+			bogus := harness.AxisVector(db.Opts.VectorDim, 5)
 			if _, err := db.ExecContext(ctx, "UPDATE "+harness.VectorsTable+" SET "+harness.VectorColumn+
 				" = vec_f32(?) WHERE rowid = 1", harness.EncodeVector(bogus)); err != nil {
 				t.Fatalf("tamper vector: %v", err)
@@ -782,7 +771,7 @@ func TestStage6TransactionConsistency(t *testing.T) {
 		if err != nil {
 			t.Fatalf("begin: %v", err)
 		}
-		e9, e8 := stage6Axis(dim, 9), stage6Axis(dim, 8)
+		e9, e8 := harness.AxisVector(dim, 9), harness.AxisVector(dim, 8)
 		ph, val := vec.Encode(e9, vec.Binary)
 		if _, err := tx.ExecContext(ctx, "UPDATE "+harness.VectorsTable+" SET "+harness.VectorColumn+
 			" = "+ph+" WHERE rowid = 1", val); err != nil {
@@ -891,7 +880,7 @@ func TestStage6TransactionConsistency(t *testing.T) {
 			t.Fatalf("vec.Open: %v", err)
 		}
 		start := time.Now()
-		errVec = table.Insert(ctx500, stage6A1Rowid, stage6Axis(dim, 9))
+		errVec = table.Insert(ctx500, stage6A1Rowid, harness.AxisVector(dim, 9))
 		elapsedVec = time.Since(start)
 		index, err := fts.Open[int64, string](db.SQL(), harness.FTSTable)
 		if err != nil {
@@ -972,7 +961,7 @@ func TestStage6TransactionConsistency(t *testing.T) {
 			t.Fatalf("vec.Open: %v", err)
 		}
 		start = time.Now()
-		errSingle = sTable.Insert(sctx, stage6A1Rowid, stage6Axis(dim, 9))
+		errSingle = sTable.Insert(sctx, stage6A1Rowid, harness.AxisVector(dim, 9))
 		elapsed1C = time.Since(start)
 		rollErr = stx.Rollback()
 		if errSingle == nil || !strings.Contains(errSingle.Error(), "context deadline exceeded") || elapsed1C >= 700*time.Millisecond {
@@ -1019,7 +1008,7 @@ func TestStage6TransactionConsistency(t *testing.T) {
 			if err := index.Insert(ctx, fts.Attr[int64, string]{Key: stage6A2Rowid, Value: "typed orphan probe text"}); err != nil {
 				t.Fatalf("typed fts write: %v", err)
 			}
-			if err := table.Insert(ctx, stage6A2Rowid, stage6Axis(dim, 9)); err != nil {
+			if err := table.Insert(ctx, stage6A2Rowid, harness.AxisVector(dim, 9)); err != nil {
 				t.Fatalf("typed vector write: %v", err)
 			}
 			observer, err := db.Conn(ctx)
@@ -1109,7 +1098,7 @@ func TestStage6TransactionConsistency(t *testing.T) {
 			}
 			// The vector step fails: rowid 1 already exists (vec0 has no
 			// INSERT OR REPLACE).
-			errTypedVec := table.Insert(ctx, 1, stage6Axis(dim, 9))
+			errTypedVec := table.Insert(ctx, 1, harness.AxisVector(dim, 9))
 			if errTypedVec == nil || !strings.Contains(errTypedVec.Error(), "UNIQUE constraint failed on chunk_vectors primary key") {
 				t.Errorf("typed vector duplicate insert = %v, want a vec0 primary key rejection", errTypedVec)
 			}
@@ -1118,7 +1107,7 @@ func TestStage6TransactionConsistency(t *testing.T) {
 			db = db.Reopen(t)
 			expect := stage6FixtureExpectations(dim)
 			expect[stage6OrphanChunkID] = store.ChunkExpectation{
-				Text: "孤儿分块文本", Vector: stage6Axis(dim, 9), ProbeTerm: "孤儿",
+				Text: "孤儿分块文本", Vector: harness.AxisVector(dim, 9), ProbeTerm: "孤儿",
 			}
 			rep, err := store.Audit(ctx, db, expect, nil, nil)
 			if err != nil {

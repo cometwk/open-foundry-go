@@ -187,13 +187,6 @@ type stage5ChunkRow struct {
 	vector                                                    []float32
 }
 
-// stage5Unit returns the dim-dimensional unit vector along axis idx.
-func stage5Unit(dim, idx int) []float32 {
-	v := make([]float32, dim)
-	v[idx] = 1
-	return v
-}
-
 // stage5AE3Corpus is the hand-built AE3 corpus: three special chunks whose
 // route memberships hold by construction plus five filler chunks that keep
 // the query terms a corpus minority (unclamped idf) and the routes' Top-K
@@ -211,8 +204,8 @@ func stage5Unit(dim, idx int) []float32 {
 // Insertion order fixes the search_ids 1..8 (dual, fts-only, vec-only,
 // fillers), which the tie-break assertions lean on.
 func stage5AE3Corpus(dim int) []stage5ChunkRow {
-	e0 := stage5Unit(dim, 0)
-	e1 := stage5Unit(dim, 1)
+	e0 := harness.AxisVector(dim, 0)
+	e1 := harness.AxisVector(dim, 1)
 	dual := slices.Clone(e0)
 	dual[1] = 0.1
 	harness.Normalize(dual)
@@ -307,25 +300,11 @@ func stage5OpenAE3(t *testing.T, ctx context.Context) (*harness.DB, map[string]i
 // details flattened to one line (" || "-joined) for the plan metrics.
 func stage5FlattenPlan(t *testing.T, ctx context.Context, q harness.DBTX, query string, args ...any) string {
 	t.Helper()
-	rows, err := q.QueryContext(ctx, "EXPLAIN QUERY PLAN "+query, args...)
+	plan, err := stage7Plan(ctx, q, query, args...)
 	if err != nil {
 		t.Fatalf("stage5: explain query plan: %v", err)
 	}
-	defer rows.Close()
-	var details []string
-	for rows.Next() {
-		var id, parent int64
-		var notUsed int
-		var detail string
-		if err := rows.Scan(&id, &parent, &notUsed, &detail); err != nil {
-			t.Fatalf("stage5: scan plan row: %v", err)
-		}
-		details = append(details, detail)
-	}
-	if err := rows.Err(); err != nil {
-		t.Fatalf("stage5: iterate plan: %v", err)
-	}
-	return strings.Join(details, " || ")
+	return plan
 }
 
 // stage5HydrationRow is one hydration row flattened for set comparison;
@@ -462,7 +441,7 @@ func TestStage5HybridSearch(t *testing.T) {
 	s.runCase(t, []string{stage5AreaHydration}, "happy_path_ae3", func(t *testing.T) {
 		ctx := context.Background()
 		db, ids := stage5OpenAE3(t, ctx)
-		e0 := stage5Unit(db.Opts.VectorDim, 0)
+		e0 := harness.AxisVector(db.Opts.VectorDim, 0)
 
 		hits, rep, err := store.Search(ctx, db, store.Request{Query: stage5Query, Vector: e0},
 			store.Options{TopK: stage5AE3TopK, RRFK: stage5RRFK})
@@ -779,7 +758,7 @@ func TestStage5HybridSearch(t *testing.T) {
 	s.runCase(t, []string{stage5AreaEdges, stage5AreaHydration}, "edge_fts_zero_hits", func(t *testing.T) {
 		ctx := context.Background()
 		db, _ := stage5OpenAE3(t, ctx)
-		e0 := stage5Unit(db.Opts.VectorDim, 0)
+		e0 := harness.AxisVector(db.Opts.VectorDim, 0)
 
 		// Neither 甲烷 nor 候鸟 appears anywhere in the corpus, so the FTS
 		// route runs and returns zero hits; recall is vector-only.
@@ -815,7 +794,7 @@ func TestStage5HybridSearch(t *testing.T) {
 	s.runCase(t, []string{stage5AreaEdges, stage5AreaHydration}, "edge_vector_zero_hits", func(t *testing.T) {
 		ctx := context.Background()
 		db, _ := stage5OpenAE3(t, ctx)
-		e0 := stage5Unit(db.Opts.VectorDim, 0)
+		e0 := harness.AxisVector(db.Opts.VectorDim, 0)
 
 		// Remove every vector row inside one write transaction; KNN over the
 		// emptied vec0 table returns no rows without error (probed), so the
@@ -858,7 +837,7 @@ func TestStage5HybridSearch(t *testing.T) {
 	s.runCase(t, []string{stage5AreaEdges, stage5AreaHydration}, "edge_both_routes_empty", func(t *testing.T) {
 		ctx := context.Background()
 		db, _ := stage5OpenAE3(t, ctx)
-		e0 := stage5Unit(db.Opts.VectorDim, 0)
+		e0 := harness.AxisVector(db.Opts.VectorDim, 0)
 
 		// Both routes run for real and return zero rows: the query terms are
 		// absent from the corpus and the vec0 table is empty. No hits, no
@@ -910,7 +889,7 @@ func TestStage5HybridSearch(t *testing.T) {
 	s.runCase(t, []string{stage5AreaEdges, stage5AreaHydration}, "edge_disjoint_no_overlap", func(t *testing.T) {
 		ctx := context.Background()
 		db, ids := stage5OpenAE3(t, ctx)
-		e0 := stage5Unit(db.Opts.VectorDim, 0)
+		e0 := harness.AxisVector(db.Opts.VectorDim, 0)
 
 		// TopK=1 makes the routes fully disjoint: FTS rank 1 is fts-only,
 		// vector rank 1 is vec-only. Both fuse at exactly 1/(60+1) and the
@@ -954,7 +933,7 @@ func TestStage5HybridSearch(t *testing.T) {
 	s.runCase(t, []string{stage5AreaOrphan}, "orphan_search_id", func(t *testing.T) {
 		ctx := context.Background()
 		db, _ := stage5OpenAE3(t, ctx)
-		e0 := stage5Unit(db.Opts.VectorDim, 0)
+		e0 := harness.AxisVector(db.Opts.VectorDim, 0)
 
 		// Hand-build an index row with NO search_mapping row: rank 1 in FTS
 		// (both query terms twice, 8 tokens) and rank 2 in the vector route
@@ -1067,7 +1046,7 @@ func TestStage5HybridSearch(t *testing.T) {
 	s.runCase(t, []string{stage5AreaUpdate, stage5AreaHydration}, "update_reindex", func(t *testing.T) {
 		ctx := context.Background()
 		db, ids := stage5OpenAE3(t, ctx)
-		e0 := stage5Unit(db.Opts.VectorDim, 0)
+		e0 := harness.AxisVector(db.Opts.VectorDim, 0)
 		req := store.Request{Query: stage5Query, Vector: e0}
 		opts := store.Options{TopK: stage5AE3TopK, RRFK: stage5RRFK}
 

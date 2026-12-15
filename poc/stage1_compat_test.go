@@ -75,36 +75,23 @@ func (s *stage1Suite) runCheck(t *testing.T, category, name string, fn func(t *t
 	}
 }
 
-// stage1Queryer is the query surface shared by the pool (*sql.DB via
-// harness.DB) and a pinned physical connection (*sql.Conn). Stage 1 needs both:
-// the cross-connection visibility case must read through a connection that is
-// provably not the one the write transaction used.
-type stage1Queryer interface {
-	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
-}
-
+// stage1MustCompile compiles cypher under the default schema.
 func stage1MustCompile(t *testing.T, cypher string) *cyphersql.CompiledQuery {
-	t.Helper()
-	q, err := cyphersql.Compile(cypher)
-	if err != nil {
-		t.Fatalf("compile %q: %v", cypher, err)
-	}
-	return q
+	return mustCompileAction(t, "compile", cypher, nil, cyphersql.DefaultSchemaConfig())
 }
 
+// stage1MustCompileParams compiles cypher with initial parameters.
 func stage1MustCompileParams(t *testing.T, cypher string, params map[string]any) *cyphersql.CompiledQuery {
-	t.Helper()
-	q, err := cyphersql.CompileWithParams(cypher, params)
-	if err != nil {
-		t.Fatalf("compile %q with params: %v", cypher, err)
-	}
-	return q
+	return mustCompileAction(t, "compile with params", cypher, params, cyphersql.DefaultSchemaConfig())
 }
 
-// stage1QueryStrings executes a compiled-SQL query returning one text column.
-// Any execution error fails the case loudly — silence is exactly what stage 1
-// must rule out.
-func stage1QueryStrings(t *testing.T, q stage1Queryer, query string, args ...any) []string {
+// stage1QueryFlatten runs query through q and flattens every row to one
+// string via scan. q may be the pool (*harness.DB) or a pinned physical
+// connection (*sql.Conn): the cross-connection visibility case must read
+// through a connection that is provably not the one the write transaction
+// used. Any execution error fails the case loudly — silence is exactly what
+// stage 1 must rule out.
+func stage1QueryFlatten(t *testing.T, q harness.DBTX, query string, scan func(*sql.Rows) (string, error), args ...any) []string {
 	t.Helper()
 	rows, err := q.QueryContext(context.Background(), query, args...)
 	if err != nil {
@@ -113,8 +100,8 @@ func stage1QueryStrings(t *testing.T, q stage1Queryer, query string, args ...any
 	defer rows.Close()
 	var out []string
 	for rows.Next() {
-		var v string
-		if err := rows.Scan(&v); err != nil {
+		v, err := scan(rows)
+		if err != nil {
 			t.Fatalf("scan %q: %v", query, err)
 		}
 		out = append(out, v)
@@ -125,27 +112,26 @@ func stage1QueryStrings(t *testing.T, q stage1Queryer, query string, args ...any
 	return out
 }
 
+// stage1QueryStrings executes a compiled-SQL query returning one text column.
+func stage1QueryStrings(t *testing.T, q harness.DBTX, query string, args ...any) []string {
+	t.Helper()
+	return stage1QueryFlatten(t, q, query, func(rows *sql.Rows) (string, error) {
+		var v string
+		return v, rows.Scan(&v)
+	}, args...)
+}
+
 // stage1QueryTriples executes a query returning the (d.id, c.id, t.id) triple
 // and flattens each row to "d|c|t" so sets of rows compare as sets.
-func stage1QueryTriples(t *testing.T, q stage1Queryer, query string, args ...any) []string {
+func stage1QueryTriples(t *testing.T, q harness.DBTX, query string, args ...any) []string {
 	t.Helper()
-	rows, err := q.QueryContext(context.Background(), query, args...)
-	if err != nil {
-		t.Fatalf("execute %q: %v", query, err)
-	}
-	defer rows.Close()
-	var out []string
-	for rows.Next() {
+	return stage1QueryFlatten(t, q, query, func(rows *sql.Rows) (string, error) {
 		var d, c, tp string
 		if err := rows.Scan(&d, &c, &tp); err != nil {
-			t.Fatalf("scan %q: %v", query, err)
+			return "", err
 		}
-		out = append(out, d+"|"+c+"|"+tp)
-	}
-	if err := rows.Err(); err != nil {
-		t.Fatalf("iterate %q: %v", query, err)
-	}
-	return out
+		return d + "|" + c + "|" + tp, nil
+	}, args...)
 }
 
 // stage1SameSet asserts got == want ignoring row order: the compiled SQL

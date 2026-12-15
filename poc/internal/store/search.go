@@ -230,7 +230,7 @@ func MapIDs(ctx context.Context, q harness.DBTX, ids []int64) (map[int64]string,
 	mapping := make(map[int64]string, len(ids))
 	for start := 0; start < len(ids); start += mapBatchSize {
 		batch := ids[start:min(start+mapBatchSize, len(ids))]
-		placeholders := strings.TrimSuffix(strings.Repeat("?, ", len(batch)), ", ")
+		placeholders := harness.Placeholders(len(batch))
 		args := make([]any, len(batch))
 		for i, id := range batch {
 			args[i] = id

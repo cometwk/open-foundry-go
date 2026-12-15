@@ -55,6 +55,11 @@ const (
 const (
 	MMode   = "mode"   // full | smoke
 	MStatus = "status" // pass | limited | fail
+
+	// MCasesTotal / MCasesPassed are the case counters every stage suite
+	// emits under the same names.
+	MCasesTotal  = "cases_total"
+	MCasesPassed = "cases_passed"
 )
 
 // Metric is one structured measurement.
@@ -84,19 +89,6 @@ func ParseLine(line string) (Metric, bool) {
 	return Metric{Stage: parts[0], Name: parts[1], Value: strings.TrimRight(parts[2], " \t\r")}, true
 }
 
-// Valid reports whether stage is a known stage identifier.
-func Valid(stage string) bool {
-	if stage == StageEnv {
-		return true
-	}
-	for _, s := range Stages {
-		if s == stage {
-			return true
-		}
-	}
-	return false
-}
-
 // Stage 1: SQLite compatibility and parameter binding.
 const (
 	S1CompatStatus       = "compat_status"        // pass | fail
@@ -122,8 +114,8 @@ const (
 	S2FeaturesSupported   = "features_supported"
 	S2FeaturesLimited     = "features_limited"
 	S2FeaturesUnsupported = "features_unsupported"
-	S2CasesTotal          = "cases_total"
-	S2CasesPassed         = "cases_passed"
+	S2CasesTotal          = MCasesTotal
+	S2CasesPassed         = MCasesPassed
 
 	S2LimitStarZeroLowerBound = "limit_star_zero_lower_bound"    // rejected | accepted
 	S2LimitUnanchoredVarLen   = "limit_unanchored_varlen"        // rejected | accepted

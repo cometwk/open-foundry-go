@@ -89,8 +89,7 @@ func TestOpen_AppliesPragmasTokenizerAndVecToEveryPooledConnection(t *testing.T)
 		}
 
 		// sqlite-vec must be loaded on this connection.
-		vec := make([]float32, dim)
-		vec[i] = 1
+		vec := harness.AxisVector(dim, i)
 		if _, err := c.ExecContext(ctx,
 			"INSERT INTO chunk_vectors(rowid, embedding) VALUES (?, vec_f32(?))", rowid, harness.EncodeVector(vec)); err != nil {
 			t.Fatalf("connection %d: insert into chunk_vectors: %v", i, err)

@@ -263,8 +263,8 @@ func (r *renderer) status(stage string) string {
 
 // passed renders "<cases_passed> / <cases_total>".
 func (r *renderer) passed(stage string) string {
-	if p, ok := r.l.Get(stage, "cases_passed"); ok {
-		return p + " / " + r.v(stage, "cases_total")
+	if p, ok := r.l.Get(stage, MCasesPassed); ok {
+		return p + " / " + r.v(stage, MCasesTotal)
 	}
 	return "—"
 }
@@ -718,26 +718,23 @@ func (r *renderer) stage7() {
 			r.v(s, fmt.Sprintf(S7ReadErrRate, n)), r.v(s, fmt.Sprintf(S7ReadBusyErrs, n)), "—",
 		})
 	}
-	rwCells := func(n int) []string {
+	// rwRow builds one read-mostly-write row from a metric-name prefix:
+	// "rw8_" for the live phases, "rw32_after_checkpoint_" for the rerun
+	// after the truncating checkpoint.
+	rwRow := func(label, prefix string) []string {
 		return []string{
-			fmt.Sprintf("读写 ×%d", n),
-			r.v(s, fmt.Sprintf(S7RWP50MS, n)), r.v(s, fmt.Sprintf(S7RWP95MS, n)), r.v(s, fmt.Sprintf(S7RWP99MS, n)),
-			r.v(s, fmt.Sprintf(S7RWQPS, n)), "—", r.n(s, fmt.Sprintf("rw%d_samples", n)),
-			r.v(s, fmt.Sprintf(S7RWErrRate, n)), r.v(s, fmt.Sprintf(S7RWBusyErrs, n)),
-			fmt.Sprintf("%s / %s / %s", r.v(s, fmt.Sprintf(S7RWWriteTx, n)), r.v(s, fmt.Sprintf(S7RWWriteFail, n)), r.v(s, fmt.Sprintf(S7RWWriteBusyErrs, n))),
+			label,
+			r.v(s, prefix+"p50_ms"), r.v(s, prefix+"p95_ms"), r.v(s, prefix+"p99_ms"),
+			r.v(s, prefix+"qps"), "—", r.n(s, prefix+"samples"),
+			r.v(s, prefix+"error_rate"), r.v(s, prefix+"busy_errors"),
+			fmt.Sprintf("%s / %s / %s", r.v(s, prefix+"write_tx_total"), r.v(s, prefix+"write_tx_failed"), r.v(s, prefix+"write_busy_errors")),
 		}
 	}
 	for _, n := range Readers {
-		phaseRows = append(phaseRows, rwCells(n))
+		phaseRows = append(phaseRows, rwRow(fmt.Sprintf("读写 ×%d", n), fmt.Sprintf("rw%d_", n)))
 	}
 	if r.l.Has(s, "rw32_after_checkpoint_p50_ms") {
-		phaseRows = append(phaseRows, []string{
-			"读写 ×32（截断 checkpoint 之后）",
-			r.v(s, "rw32_after_checkpoint_p50_ms"), r.v(s, "rw32_after_checkpoint_p95_ms"), r.v(s, "rw32_after_checkpoint_p99_ms"),
-			r.v(s, "rw32_after_checkpoint_qps"), "—", r.n(s, "rw32_after_checkpoint_samples"),
-			r.v(s, "rw32_after_checkpoint_error_rate"), r.v(s, "rw32_after_checkpoint_busy_errors"),
-			r.v(s, "rw32_after_checkpoint_write_tx_total") + " / " + r.v(s, "rw32_after_checkpoint_write_tx_failed") + " / " + r.v(s, "rw32_after_checkpoint_write_busy_errors"),
-		})
+		phaseRows = append(phaseRows, rwRow("读写 ×32（截断 checkpoint 之后）", "rw32_after_checkpoint_"))
 	}
 	r.table([]string{"阶段", "P50（ms）", "P95（ms）", "P99（ms）", "QPS", "吞吐倍数", "样本", "错误率", "busy 错误", "写事务：总数 / 失败 / busy"}, phaseRows...)
 	speedups := make([]string, 0, len(Readers))
@@ -990,7 +987,7 @@ func (l *Log) limitedFeatures() []string {
 // walGrowthSteps returns the commit counts of the stage 7 WAL growth probe
 // in ascending order.
 func (l *Log) walGrowthSteps() []int {
-	const prefix = "wal_growth_knn_p50_ms_commits_"
+	prefix := strings.TrimSuffix(S7WalGrowthKNNP50MS, "%d")
 	var steps []int
 	for name := range l.Stages[Stage7] {
 		if !strings.HasPrefix(name, prefix) {

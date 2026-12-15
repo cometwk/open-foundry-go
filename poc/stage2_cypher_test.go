@@ -42,12 +42,6 @@ import (
 	"github.com/openfoundry/poc/internal/report"
 )
 
-// stage2Queryer is the query surface shared by the pool (*harness.DB) and a
-// pinned connection; stage 2 only reads through the pool.
-type stage2Queryer interface {
-	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
-}
-
 // stage2Suite accumulates the per-case counters feeding cases_total /
 // cases_passed and tracks which feature class failed, so the coverage status
 // metric can be computed honestly: a failing case means the encoded behavior
@@ -90,7 +84,7 @@ func stage2RowKey(row []any) string {
 
 // stage2QueryRows executes a compiled-SQL query and returns raw scanned rows.
 // Any execution error fails loudly: silence is what stage 2 must rule out.
-func stage2QueryRows(t *testing.T, q stage2Queryer, query string, args ...any) [][]any {
+func stage2QueryRows(t *testing.T, q harness.DBTX, query string, args ...any) [][]any {
 	t.Helper()
 	rows, err := q.QueryContext(context.Background(), query, args...)
 	if err != nil {
@@ -120,7 +114,7 @@ func stage2QueryRows(t *testing.T, q stage2Queryer, query string, args ...any) [
 }
 
 // stage2QueryKeys returns the first column of each row as its comparable key.
-func stage2QueryKeys(t *testing.T, q stage2Queryer, query string, args ...any) []string {
+func stage2QueryKeys(t *testing.T, q harness.DBTX, query string, args ...any) []string {
 	t.Helper()
 	rows := stage2QueryRows(t, q, query, args...)
 	keys := make([]string, 0, len(rows))
@@ -170,31 +164,19 @@ func stage2HydrationKeys(t *testing.T, rows [][]any) []string {
 	return keys
 }
 
+// stage2MustCompile compiles cypher under the default schema.
 func stage2MustCompile(t *testing.T, cypher string) *cyphersql.CompiledQuery {
-	t.Helper()
-	q, err := cyphersql.Compile(cypher)
-	if err != nil {
-		t.Fatalf("compile %q: %v", cypher, err)
-	}
-	return q
+	return mustCompileAction(t, "compile", cypher, nil, cyphersql.DefaultSchemaConfig())
 }
 
+// stage2MustCompileParams compiles cypher with initial parameters.
 func stage2MustCompileParams(t *testing.T, cypher string, params map[string]any) *cyphersql.CompiledQuery {
-	t.Helper()
-	q, err := cyphersql.CompileWithParams(cypher, params)
-	if err != nil {
-		t.Fatalf("compile %q with params: %v", cypher, err)
-	}
-	return q
+	return mustCompileAction(t, "compile with params", cypher, params, cyphersql.DefaultSchemaConfig())
 }
 
+// stage2MustCompileSchema compiles cypher under a custom schema.
 func stage2MustCompileSchema(t *testing.T, cypher string, cfg cyphersql.SchemaConfig) *cyphersql.CompiledQuery {
-	t.Helper()
-	q, err := cyphersql.CompileWithSchema(cypher, cfg)
-	if err != nil {
-		t.Fatalf("compile %q with schema: %v", cypher, err)
-	}
-	return q
+	return mustCompileAction(t, "compile with schema", cypher, nil, cfg)
 }
 
 // stage2CompileErr asserts that cypher is rejected at compile time with an
@@ -213,7 +195,7 @@ func stage2CompileErr(t *testing.T, cypher, wantSub string) string {
 
 // stage2ExecErr asserts that a compiled query fails at execution on gosqlite
 // with an error containing wantSub, and returns the observed error text.
-func stage2ExecErr(t *testing.T, q stage2Queryer, query, wantSub string, args ...any) string {
+func stage2ExecErr(t *testing.T, q harness.DBTX, query, wantSub string, args ...any) string {
 	t.Helper()
 	rows, err := q.QueryContext(context.Background(), query, args...)
 	if err == nil {

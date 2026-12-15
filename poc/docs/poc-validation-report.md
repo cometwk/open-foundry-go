@@ -47,10 +47,10 @@ GOWORK=off CGO_ENABLED=0 go run ./cmd/genreport \
 | 1 | SQLite 兼容性 | stage1 | 通过（`pass`） | 兼容性通过；参数绑定通过；参数种类 string,int,float,bool,list-json,null | 30 / 30 条查询 |
 | 2 | Cypher 覆盖 | stage2 | 受限（`limited`） | 支持 4 / 受限 4 / 不支持 0 类 | 57 / 57 |
 | 3 | FTS5 中文 | stage3 | 受限（`limited`） | 分词层通过；连接池层通过；`FTS5_TOKEN_COLOCATED` 否 | 23 / 23 |
-| 4 | 向量检索 | stage4 | 通过（`pass`） | 100,000 × 1024 维；Recall@10 冷 1.0000 / 热 1.0000；热 P50 215.756 ms | — |
+| 4 | 向量检索 | stage4 | 通过（`pass`） | 100,000 × 1024 维；Recall@10 冷 1.0000 / 热 1.0000；热 P50 208.460 ms | — |
 | 5 | 混合检索 | stage5 | 通过（`pass`） | 双路命中排第 1；ID 映射 415 / 415，精度 1.0000 | 10 / 10 |
 | 6 | 事务一致性 | stage6 | 通过（`pass`） | 类型化 API 不可加入（`not_joinable`）；Path B 故障注入 13 / 13；零漂移 是 | 8 / 8 |
-| 7 | 性能 | stage7 | 通过（`pass`） | 10,000 节点 / 28,000 边 / 8,000 向量；1 跳 P50 0.115 ms；提升列过滤快 31.48×；混合召回 P50 25.712 ms | 10 / 10 |
+| 7 | 性能 | stage7 | 通过（`pass`） | 10,000 节点 / 28,000 边 / 8,000 向量；1 跳 P50 0.116 ms；提升列过滤快 32.39×；混合召回 P50 24.957 ms | 10 / 10 |
 
 ## 3. 阶段 1：SQLite 兼容性与参数绑定
 
@@ -159,9 +159,9 @@ GOWORK=off CGO_ENABLED=0 go run ./cmd/genreport \
 | 语料 | 64 个簇，噪声 0.35 |
 | 分块大小（`chunk_size`） | 4096 |
 | `cache_size_kib` / `synchronous` | 65536 / NORMAL |
-| 真值计算耗时 | 0.904 s（14 个 worker） |
-| 写入耗时 | 20.477 s，50 个批次，10 次 checkpoint |
-| 写入速率（`write_rate_per_sec`） | 4,883.5 条/秒 |
+| 真值计算耗时 | 0.943 s（14 个 worker） |
+| 写入耗时 | 17.303 s，50 个批次，10 次 checkpoint |
+| 写入速率（`write_rate_per_sec`） | 5,779.4 条/秒 |
 | 库大小（`db_size_mb`） | 402.6 MB |
 | 落库位置（`persisted_db`） | /tmp/poc-vec-100k.db（`db_path_tier=persisted`） |
 | 丢弃的预热样本（`warmup_discarded`） | 5 |
@@ -171,9 +171,9 @@ GOWORK=off CGO_ENABLED=0 go run ./cmd/genreport \
 | 指标 | 冷态（重开后的首批查询） | 热态（预热后） |
 | --- | --- | --- |
 | Recall@10 | 1.0000 | 1.0000 |
-| P50（ms） | 213.334 | 215.756 |
-| P95（ms） | 220.207 | 222.230 |
-| P99（ms） | 220.207 | 226.109 |
+| P50（ms） | 215.007 | 208.460 |
+| P95（ms） | 215.691 | 212.362 |
+| P99（ms） | 215.691 | 214.080 |
 | 样本数 | 3 | 92 |
 
 ### 6.3 三阶段内存
@@ -182,11 +182,11 @@ Go 堆分配取自 `runtime.MemStats`，RSS 取自进程占用；检查点依次
 
 | 检查点 | Go 堆分配（MB） | 进程 RSS（MB） |
 | --- | --- | --- |
-| 构建峰值 | 497.2 | 1055.3 |
-| 释放语料后的基线 | 87.2 | 1049.9 |
-| 查询峰值 | 88.3 | 908.2 |
+| 构建峰值 | 495.3 | 1055.9 |
+| 释放语料后的基线 | 87.2 | 1056.0 |
+| 查询峰值 | 88.3 | 914.3 |
 
-全程 RSS 峰值：1065.8 MB。
+全程 RSS 峰值：1072.1 MB。
 
 ### 6.4 校验
 
@@ -288,7 +288,7 @@ USE TEMP B-TREE FOR GROUP BY
 | --- | --- | --- |
 | A1：调用方事务持有写锁，再用类型化 API 写入 | 状态（`path_a1_status`） | 复现自锁（`self_deadlock_reproduced`） |
 |  | 类型化写入的驱动报错（`path_a1_error`） | database is locked (5) (SQLITE_BUSY) |
-|  | 耗时（`path_a1_elapsed_ms`） | 106 ms |
+|  | 耗时（`path_a1_elapsed_ms`） | 105 ms |
 |  | 其中 FTS 写入：报错 / 耗时 | database is locked (5) (SQLITE_BUSY) / 106 ms |
 |  | 延迟事务 + 陈旧快照：类型化写入 / 调用方事务的报错 | typed=<nil> caller=database is locked (517) |
 |  | 单连接连接池：报错 | context deadline exceeded \| tx.Rollback: sql: transaction has already been committed or rolled back |
@@ -314,7 +314,7 @@ USE TEMP B-TREE FOR GROUP BY
 | 第二个写者排队等锁（`path_b_begin_lock_status` / `_ms`） | pass / 105 ms |
 | 并发读改写（`concurrent_rmw_status`） | 通过（`pass`） |
 | 读改写冲突次数（`concurrent_rmw_conflicts`） | 1 |
-| 写者排队时长（`concurrent_rmw_queued_ms`） | 235 ms |
+| 写者排队时长（`concurrent_rmw_queued_ms`） | 239 ms |
 
 - 事务内的 vec0 写入（`path_b_in_tx_vec0_note`）：in-tx UPDATE and DELETE+INSERT visible to same-tx KNN at rank 1 (distance 0); rollback restores the pre-tx bytes
 - 等待超过 busy_timeout 的写者报错（`concurrent_rmw_timeout_error`）：store: begin update: database is locked (5) (SQLITE_BUSY)
@@ -334,7 +334,7 @@ USE TEMP B-TREE FOR GROUP BY
 | 节点 / 边 / 向量 | 10,000 / 28,000 / 8,000 |
 | Document / Chunk / Topic | 1,000 / 8,000 / 1,000 |
 | 每个主题的 RELATED_TO 出度（`topic_out_degree`） | 4 |
-| 构建耗时（`build_seconds`） | 1.919 s |
+| 构建耗时（`build_seconds`） | 1.684 s |
 | 每个查询的样本数（`samples_per_query`） | 100 |
 | 连接池上限（`max_open_conns`） | 32 |
 | 并发阶段每个 goroutine 的操作数（`per_goroutine_ops`） | 12 |
@@ -348,10 +348,10 @@ USE TEMP B-TREE FOR GROUP BY
 
 | 跳数 | 返回行数 | 结果被截断 | 编译 P50（µs） | 执行 P50（ms） | 执行 P95（ms） | 执行 P99（ms） | QPS | 样本 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 跳 | 4 | 否（`false`） | 7.4 | 0.115 | 0.121 | 0.130 | 8638.28 | 100 |
-| 2 跳 | 16 | 否（`false`） | 7.4 | 0.137 | 0.147 | 0.158 | 7198.15 | 100 |
-| 3 跳 | 64 | 否（`false`） | 7.4 | 0.250 | 0.264 | 0.275 | 3971.62 | 100 |
-| 5 跳 | 1,024 | 否（`false`） | 7.5 | 2.890 | 3.102 | 3.170 | 342.50 | 100 |
+| 1 跳 | 4 | 否（`false`） | 7.5 | 0.116 | 0.130 | 0.135 | 8438.70 | 100 |
+| 2 跳 | 16 | 否（`false`） | 7.2 | 0.137 | 0.191 | 0.252 | 6923.71 | 100 |
+| 3 跳 | 64 | 否（`false`） | 7.4 | 0.247 | 0.276 | 0.319 | 4014.47 | 100 |
+| 5 跳 | 1,024 | 否（`false`） | 7.4 | 2.954 | 3.128 | 3.206 | 337.24 | 100 |
 
 5 跳 `RETURN DISTINCT b.id` 的不同端点数：16。
 
@@ -361,10 +361,10 @@ USE TEMP B-TREE FOR GROUP BY
 
 | 方案 | P50（ms） | P95（ms） | P99（ms） | 样本 |
 | --- | --- | --- | --- | --- |
-| `json_extract` | 3.258 | 3.498 | 3.609 | 100 |
-| 提升列 | 0.103 | 0.130 | 0.140 | 100 |
+| `json_extract` | 3.293 | 3.486 | 3.520 | 100 |
+| 提升列 | 0.102 | 0.122 | 0.169 | 100 |
 
-P50 提速 **31.48×**（`filter_speedup_p50`）。
+P50 提速 **32.39×**（`filter_speedup_p50`）。
 
 `json_extract` 的执行计划（`filter_json_plan`）：
 
@@ -384,13 +384,13 @@ SEARCH c USING INDEX idx_nodes_kind (kind=? AND tier=?)
 
 | 指标 | 值 |
 | --- | --- |
-| P50 / P95 / P99（ms） | 25.712 / 26.711 / 26.943 |
-| 吞吐（`hybrid_qps`） | 38.96 |
-| 其中 KNN P50 / FTS P50（ms） | 18.811 / 6.767 |
+| P50 / P95 / P99（ms） | 24.957 / 25.561 / 25.964 |
+| 吞吐（`hybrid_qps`） | 39.98 |
+| 其中 KNN P50 / FTS P50（ms） | 17.969 / 6.660 |
 | 样本数 | 100 |
-| 构建后 WAL 仍驻留全部页面时（checkpoint 之前）的 P50 / P95 / P99（ms） | 25.958 / 27.366 / 28.928 |
+| 构建后 WAL 仍驻留全部页面时（checkpoint 之前）的 P50 / P95 / P99（ms） | 25.056 / 25.760 / 28.345 |
 
-截断 checkpoint 前后的串行延迟基本相同（25.958 ms 对 25.712 ms）：WAL 驻留本身不增加单个读者的成本，上面这一行只是 9.6 节的参照值。
+截断 checkpoint 前后的串行延迟基本相同（25.056 ms 对 24.957 ms）：WAL 驻留本身不增加单个读者的成本，上面这一行只是 9.6 节的参照值。
 
 ### 9.5 并发：只读与读写混合
 
@@ -398,15 +398,15 @@ SEARCH c USING INDEX idx_nodes_kind (kind=? AND tier=?)
 
 | 阶段 | P50（ms） | P95（ms） | P99（ms） | QPS | 吞吐倍数 | 样本 | 错误率 | busy 错误 | 写事务：总数 / 失败 / busy |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 只读 ×8 | 68.335 | 133.245 | 133.796 | 105.30 | 2.70 | 96 | 0.0000 | 0 | — |
-| 只读 ×16 | 219.875 | 292.035 | 294.901 | 79.11 | 2.03 | 192 | 0.0000 | 0 | — |
-| 只读 ×32 | 444.655 | 566.033 | 578.862 | 76.81 | 1.97 | 384 | 0.0000 | 0 | — |
-| 读写 ×8 | 78.457 | 126.428 | 127.705 | 104.68 | — | 96 | 0.0000 | 0 | 36 / 0 / 0 |
-| 读写 ×16 | 183.591 | 293.520 | 300.371 | 83.05 | — | 192 | 0.0000 | 0 | 92 / 0 / 0 |
-| 读写 ×32 | 875.386 | 5092.294 | 5260.212 | 16.48 | — | 384 | 0.0000 | 0 | 559 / 0 / 0 |
-| 读写 ×32（截断 checkpoint 之后） | 387.021 | 560.497 | 569.133 | 80.32 | — | 384 | 0.0000 | 0 | 175 / 0 / 0 |
+| 只读 ×8 | 81.942 | 136.377 | 136.855 | 100.20 | 2.51 | 96 | 0.0000 | 0 | — |
+| 只读 ×16 | 224.220 | 274.971 | 284.829 | 80.84 | 2.02 | 192 | 0.0000 | 0 | — |
+| 只读 ×32 | 454.195 | 560.687 | 569.212 | 77.55 | 1.94 | 384 | 0.0000 | 0 | — |
+| 读写 ×8 | 66.383 | 126.821 | 127.012 | 106.63 | — | 96 | 0.0000 | 0 | 36 / 0 / 0 |
+| 读写 ×16 | 214.126 | 300.739 | 303.474 | 82.62 | — | 192 | 0.0000 | 0 | 92 / 0 / 0 |
+| 读写 ×32 | 927.509 | 5107.747 | 5275.051 | 17.08 | — | 384 | 0.0000 | 0 | 560 / 0 / 0 |
+| 读写 ×32（截断 checkpoint 之后） | 391.964 | 553.788 | 562.293 | 81.67 | — | 384 | 0.0000 | 0 | 179 / 0 / 0 |
 
-吞吐倍数是并发 QPS 相对串行混合检索（`hybrid_qps` = 38.96）的比值：读路径不随核数线性扩展，峰值出现在 8 个读者时，为 2.70×。
+吞吐倍数是并发 QPS 相对串行混合检索（`hybrid_qps` = 39.98）的比值：读路径不随核数线性扩展，峰值出现在 8 个读者时，为 2.51×。
 
 ### 9.6 WAL 增长对读延迟的影响
 
@@ -414,14 +414,14 @@ SEARCH c USING INDEX idx_nodes_kind (kind=? AND tier=?)
 
 | 提交数 | 单读者 KNN P50（ms） | WAL busy | WAL 帧 |
 | --- | --- | --- | --- |
-| 0 | 19.075 | — | — |
-| 250 | 24.848 | 0 | 4,134 |
-| 500 | 27.256 | 0 | 6,566 |
-| 1,000 | 36.075 | 0 | 11,442 |
+| 0 | 18.929 | — | — |
+| 250 | 24.543 | 0 | 4,172 |
+| 500 | 27.096 | 0 | 6,607 |
+| 1,000 | 36.039 | 0 | 11,482 |
 
-读延迟随提交数单调上升：从 0 次提交时的 19.075 ms 到 1,000 次提交时的 36.075 ms，最慢是最初的 1.89 倍（`wal_growth_slowdown_factor`）；`wal_checkpoint(TRUNCATE)` 之后回到 18.162 ms。
+读延迟随提交数单调上升：从 0 次提交时的 18.929 ms 到 1,000 次提交时的 36.039 ms，最慢是最初的 1.90 倍（`wal_growth_slowdown_factor`）；`wal_checkpoint(TRUNCATE)` 之后回到 18.521 ms。
 
-同样的 32 读写混合阶段在截断 checkpoint 之后重跑：P50 387.021 ms、P95 560.497 ms（checkpoint 之前是 875.386 ms / 5092.294 ms）。
+同样的 32 读写混合阶段在截断 checkpoint 之后重跑：P50 391.964 ms、P95 553.788 ms（checkpoint 之前是 927.509 ms / 5107.747 ms）。
 
 ## 10. 限制与风险
 
@@ -429,9 +429,9 @@ SEARCH c USING INDEX idx_nodes_kind (kind=? AND tier=?)
 - **自定义中文分词器必须非重叠**：gosqlite.org 能否传入 `FTS5_TOKEN_COLOCATED` = false，重叠片段会破坏短语查询（见第 5 节）。
 - **写入必须走 Path B**：gosqlite.org 类型化 API（`fts.Index` / `vec.Table`）不加入调用方的 `*sql.Tx`，五个存储的一致写入只能在单条 `BEGIN IMMEDIATE` 事务里用原生 SQL（含 vec0 虚拟表）完成（见第 8 节）。
 - **图回表 Cypher 采用 `in_list` 形态**（按主键列表驱动，保留没有文档的块），而不是计划里字面的 UNWIND 形态（见 7.3 节）。
-- **向量规模成本**：100,000 × 1024 维，热态 P50 215.756 ms / P99 226.109 ms，批量写入 4,883.5 条/秒，库大小 402.6 MB。
-- **读路径吞吐有上限**：并发只读的峰值是串行的 2.70×（8 个读者）；需要吞吐时按这个倍数做容量规划（见 9.5 节）。
-- **读写混跑要配合 checkpoint**：读延迟随两次 WAL 重置之间的写入提交数上升，最多 1.89×；`wal_checkpoint(TRUNCATE)` 后恢复（见 9.6 节）。
+- **向量规模成本**：100,000 × 1024 维，热态 P50 208.460 ms / P99 214.080 ms，批量写入 5,779.4 条/秒，库大小 402.6 MB。
+- **读路径吞吐有上限**：并发只读的峰值是串行的 2.51×（8 个读者）；需要吞吐时按这个倍数做容量规划（见 9.5 节）。
+- **读写混跑要配合 checkpoint**：读延迟随两次 WAL 重置之间的写入提交数上升，最多 1.90×；`wal_checkpoint(TRUNCATE)` 后恢复（见 9.6 节）。
 - **崩溃恢复未验证**：进程被 `SIGKILL` 或断电时的 WAL 崩溃恢复不在本 PoC 覆盖范围内，落地前补 kill -9 注入测试（见 8.3 节）。
 - **变长路径的结果可能被静默截断**：`MaxPathTraversals` 超限时不报错也不打标记，本次探测的结论是“检测到静默截断”；调用方无法区分截断的结果和完整的结果，只能调大或关闭上限后重跑比对。
 - **阶段 7 的混合召回只覆盖 8,000 条向量**，而阶段 4 是 100,000 条；KNN 成本随语料增长，这里的延迟不能外推到更大的语料。
@@ -455,11 +455,11 @@ SEARCH c USING INDEX idx_nodes_kind (kind=? AND tier=?)
 
 | 基准 | 迭代次数 | 耗时 / 次操作 | 分配字节 / 次操作 | 分配次数 / 次操作 |
 | --- | --- | --- | --- | --- |
-| `BenchmarkStage4VectorKNN` | 5 | 226.432 ms | 5,368 B | 50 |
-| `BenchmarkStage7Hop/H1` | 9,477 | 123.75 µs | 688 B | 31 |
-| `BenchmarkStage7Hop/H2` | 7,963 | 146.47 µs | 1,263 B | 79 |
-| `BenchmarkStage7Hop/H3` | 4,268 | 273.42 µs | 3,568 B | 271 |
-| `BenchmarkStage7Hop/H5` | 409 | 2.945 ms | 49,648 B | 4,111 |
-| `BenchmarkStage7Filter/JSON` | 379 | 3.178 ms | 21,376 B | 991 |
-| `BenchmarkStage7Filter/Promoted` | 10,000 | 103.34 µs | 21,375 B | 991 |
-| `BenchmarkStage7HybridSearch` | 46 | 25.485 ms | 53,647 B | 1,154 |
+| `BenchmarkStage4VectorKNN` | 5 | 213.383 ms | 5,368 B | 50 |
+| `BenchmarkStage7Hop/H1` | 9,716 | 118.46 µs | 688 B | 31 |
+| `BenchmarkStage7Hop/H2` | 8,386 | 142.13 µs | 1,264 B | 79 |
+| `BenchmarkStage7Hop/H3` | 4,738 | 256.02 µs | 3,567 B | 271 |
+| `BenchmarkStage7Hop/H5` | 406 | 2.950 ms | 49,648 B | 4,111 |
+| `BenchmarkStage7Filter/JSON` | 369 | 3.260 ms | 21,376 B | 991 |
+| `BenchmarkStage7Filter/Promoted` | 10,000 | 104.57 µs | 21,376 B | 991 |
+| `BenchmarkStage7HybridSearch` | 46 | 25.156 ms | 53,651 B | 1,154 |

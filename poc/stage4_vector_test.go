@@ -71,7 +71,6 @@ package poc
 
 import (
 	"context"
-	"encoding/binary"
 	"fmt"
 	"math"
 	"math/rand/v2"
@@ -186,13 +185,7 @@ func stage4GenerateCorpus(seed uint64, rows, clusters int) []float32 {
 	corpus := make([]float32, rows*stage4Dim)
 	noise := make([]float32, stage4Dim)
 	for i := 0; i < rows; i++ {
-		c := rnd.IntN(clusters)
-		stage4NoiseInto(noise, rnd)
-		v := corpus[i*stage4Dim : (i+1)*stage4Dim]
-		for d := range v {
-			v[d] = centers[c][d] + float32(stage4NoiseSigma)*noise[d]
-		}
-		harness.Normalize(v)
+		stage4DrawVector(rnd, centers, noise, corpus[i*stage4Dim:(i+1)*stage4Dim])
 	}
 	return corpus
 }
@@ -208,16 +201,24 @@ func stage4GenerateQueries(seed uint64, count, clusters int) [][]float32 {
 	out := make([][]float32, count)
 	noise := make([]float32, stage4Dim)
 	for i := range out {
-		c := rnd.IntN(clusters)
-		stage4NoiseInto(noise, rnd)
 		v := make([]float32, stage4Dim)
-		for d := range v {
-			v[d] = centers[c][d] + float32(stage4NoiseSigma)*noise[d]
-		}
-		harness.Normalize(v)
+		stage4DrawVector(rnd, centers, noise, v)
 		out[i] = v
 	}
 	return out
+}
+
+// stage4DrawVector draws one clustered vector into dst from rnd's stream:
+// cluster pick, Gaussian unit noise, center + sigma*noise, normalized. The
+// corpus and the query set share the recipe; the RNG call order (IntN, then
+// the noise draw) is part of the fixed-seed contract.
+func stage4DrawVector(rnd *rand.Rand, centers [][]float32, noise, dst []float32) {
+	c := rnd.IntN(len(centers))
+	stage4NoiseInto(noise, rnd)
+	for d := range dst {
+		dst[d] = centers[c][d] + float32(stage4NoiseSigma)*noise[d]
+	}
+	harness.Normalize(dst)
 }
 
 // stage4Vec returns row i of the flat corpus buffer as a slice view.
@@ -361,20 +362,6 @@ func stage4RecallOne(gt stage4GT, ids []int64, dists []float64) float64 {
 
 // -------------------------------------------------------------- plumbing ----
 
-// stage4EncodeInto packs v into dst (reallocated when too small) as the
-// little-endian float32 blob vec_f32() reads. Reusing one buffer across a
-// bulk load keeps 4KB-per-row garbage off the GC during the 100k write.
-func stage4EncodeInto(dst []byte, v []float32) []byte {
-	if len(dst) < 4*len(v) {
-		dst = make([]byte, 4*len(v))
-	}
-	b := dst[:4*len(v)]
-	for i, x := range v {
-		binary.LittleEndian.PutUint32(b[4*i:], math.Float32bits(x))
-	}
-	return b
-}
-
 // stage4KNN runs one KNN query on the pool (never inside a transaction — the
 // plan's convention for vec0) and returns the k rowids and their vec0 cosine
 // distances, nearest first.
@@ -383,7 +370,7 @@ func stage4KNN(tb testing.TB, ctx context.Context, q harness.DBTX, query []float
 	rows, err := q.QueryContext(ctx,
 		"SELECT rowid, distance FROM "+harness.VectorsTable+
 			" WHERE "+harness.VectorColumn+" MATCH vec_f32(?) ORDER BY distance LIMIT ?",
-		stage4EncodeInto(make([]byte, 4*len(query)), query), k)
+		harness.EncodeVector(query), k)
 	if err != nil {
 		tb.Fatalf("stage4 KNN: %v", err)
 	}
@@ -405,17 +392,30 @@ func stage4KNN(tb testing.TB, ctx context.Context, q harness.DBTX, query []float
 	return ids, dists
 }
 
-// stage4MemPeak keeps the maximum heap and RSS seen across samples; RSS on
-// darwin shells out to ps, so callers sample outside timed sections and at
-// natural phase boundaries.
+// stage4MemPeak keeps the maximum heap and RSS seen across samples. The
+// heap number comes from an in-process ReadMemStats and is safe to sample
+// inside timed sections; RSS on darwin shells out to ps, so it is folded at
+// natural phase boundaries outside the timed windows.
 type stage4MemPeak struct {
 	heap, rss uint64
 }
 
+// sampleHeap folds the in-process heap number into the peak.
+func (p *stage4MemPeak) sampleHeap() {
+	var ms runtime.MemStats
+	runtime.ReadMemStats(&ms)
+	p.heap = max(p.heap, ms.HeapAlloc)
+}
+
+// sampleRSS folds the process RSS into the peak; on darwin it forks ps.
+func (p *stage4MemPeak) sampleRSS() {
+	p.rss = max(p.rss, harness.SampleMem().RSS)
+}
+
+// sample folds both numbers at a phase boundary outside any timed window.
 func (p *stage4MemPeak) sample() {
-	m := harness.SampleMem()
-	p.heap = max(p.heap, m.HeapAlloc)
-	p.rss = max(p.rss, m.RSS)
+	p.sampleHeap()
+	p.sampleRSS()
 }
 
 func (p stage4MemPeak) emit(tb testing.TB, checkpoint string) {
@@ -450,7 +450,7 @@ func stage4BulkLoad(tb testing.TB, ctx context.Context, db *harness.DB, corpus [
 			tb.Fatalf("stage4 bulk load: begin batch at %d: %v", i, err)
 		}
 		for j := i; j < end; j++ {
-			if _, err := stmt.ExecContext(ctx, base+int64(j), stage4EncodeInto(scratch, stage4Vec(corpus, j))); err != nil {
+			if _, err := stmt.ExecContext(ctx, base+int64(j), harness.EncodeVectorInto(scratch, stage4Vec(corpus, j))); err != nil {
 				tb.Fatalf("stage4 bulk load: insert rowid %d: %v", base+int64(j), err)
 			}
 		}
@@ -462,8 +462,11 @@ func stage4BulkLoad(tb testing.TB, ctx context.Context, db *harness.DB, corpus [
 				tb.Fatalf("stage4 bulk load: wal_checkpoint(TRUNCATE): %v", err)
 			}
 			checkpoints++
+			// RSS comes from ps on darwin: fold it at the checkpoint
+			// boundaries, never inside every batch.
+			peak.sampleRSS()
 		}
-		peak.sample()
+		peak.sampleHeap()
 	}
 	return time.Since(start), checkpoints
 }
@@ -477,10 +480,6 @@ func stage4DBSizeMB(tb testing.TB, path string) float64 {
 		tb.Fatalf("stage4: stat %s: %v", path, err)
 	}
 	return float64(fi.Size()) / (1 << 20)
-}
-
-func stage4Fmt(v float64, prec int) string {
-	return strconv.FormatFloat(v, 'f', prec, 64)
 }
 
 // ---------------------------------------------------------- error probing ----
@@ -505,7 +504,7 @@ func stage4ProbeErrorPaths(tb testing.TB, ctx context.Context, db *harness.DB) s
 	// baseline row
 	if _, err := db.ExecContext(ctx,
 		"INSERT INTO "+harness.VectorsTable+"(rowid, "+harness.VectorColumn+") VALUES (1, vec_f32(?))",
-		stage4EncodeInto(nil, original)); err != nil {
+		harness.EncodeVector(original)); err != nil {
 		fail("seed insert rowid 1: %v", err)
 		return status
 	}
@@ -513,7 +512,7 @@ func stage4ProbeErrorPaths(tb testing.TB, ctx context.Context, db *harness.DB) s
 	// duplicate rowid, plain INSERT
 	_, err := db.ExecContext(ctx,
 		"INSERT INTO "+harness.VectorsTable+"(rowid, "+harness.VectorColumn+") VALUES (1, vec_f32(?))",
-		stage4EncodeInto(nil, replacement))
+		harness.EncodeVector(replacement))
 	if err == nil || !strings.Contains(err.Error(), "UNIQUE constraint failed on "+harness.VectorsTable+" primary key") {
 		fail("duplicate-rowid INSERT: err = %v, want UNIQUE constraint on %s primary key", err, harness.VectorsTable)
 	} else {
@@ -523,7 +522,7 @@ func stage4ProbeErrorPaths(tb testing.TB, ctx context.Context, db *harness.DB) s
 	// OR REPLACE is ignored by vec0: same UNIQUE error, original vector intact
 	_, err = db.ExecContext(ctx,
 		"INSERT OR REPLACE INTO "+harness.VectorsTable+"(rowid, "+harness.VectorColumn+") VALUES (1, vec_f32(?))",
-		stage4EncodeInto(nil, replacement))
+		harness.EncodeVector(replacement))
 	if err == nil || !strings.Contains(err.Error(), "UNIQUE constraint failed on "+harness.VectorsTable+" primary key") {
 		fail("INSERT OR REPLACE on existing rowid: err = %v, want the same UNIQUE constraint error (vec0 ignores OR REPLACE)", err)
 	}
@@ -538,7 +537,7 @@ func stage4ProbeErrorPaths(tb testing.TB, ctx context.Context, db *harness.DB) s
 	for _, size := range []int{stage4Dim - 1, 2 * stage4Dim} {
 		_, err := db.ExecContext(ctx,
 			"INSERT INTO "+harness.VectorsTable+"(rowid, "+harness.VectorColumn+") VALUES (9, vec_f32(?))",
-			stage4EncodeInto(nil, make([]float32, size)))
+			harness.EncodeVector(make([]float32, size)))
 		if err == nil || !strings.Contains(err.Error(), "Dimension mismatch for inserted vector") ||
 			!strings.Contains(err.Error(), fmt.Sprintf("received %d", size)) {
 			fail("insert %d-dim vector: err = %v, want dimension mismatch naming %d received dims", size, err, size)
@@ -550,7 +549,7 @@ func stage4ProbeErrorPaths(tb testing.TB, ctx context.Context, db *harness.DB) s
 	// dimension mismatch on update of an existing rowid
 	_, err = db.ExecContext(ctx,
 		"UPDATE "+harness.VectorsTable+" SET "+harness.VectorColumn+" = vec_f32(?) WHERE rowid = 1",
-		stage4EncodeInto(nil, make([]float32, stage4Dim-1)))
+		harness.EncodeVector(make([]float32, stage4Dim-1)))
 	if err == nil || !strings.Contains(err.Error(), "Dimension mismatch for new updated vector") {
 		fail("UPDATE rowid 1 to %d dims: err = %v, want new-updated-vector dimension mismatch", stage4Dim-1, err)
 	}
@@ -559,7 +558,7 @@ func stage4ProbeErrorPaths(tb testing.TB, ctx context.Context, db *harness.DB) s
 	_, err = db.QueryContext(ctx,
 		"SELECT rowid FROM "+harness.VectorsTable+" WHERE "+harness.VectorColumn+
 			" MATCH vec_f32(?) ORDER BY distance LIMIT 1",
-		stage4EncodeInto(nil, make([]float32, stage4Dim-1)))
+		harness.EncodeVector(make([]float32, stage4Dim-1)))
 	if err == nil || !strings.Contains(err.Error(), "Dimension mismatch for query vector") {
 		fail("query with %d-dim vector: err = %v, want query-vector dimension mismatch", stage4Dim-1, err)
 	} else {
@@ -569,7 +568,7 @@ func stage4ProbeErrorPaths(tb testing.TB, ctx context.Context, db *harness.DB) s
 	// missing rowid: silent no-ops — the caller must check RowsAffected
 	res, err := db.ExecContext(ctx,
 		"UPDATE "+harness.VectorsTable+" SET "+harness.VectorColumn+" = vec_f32(?) WHERE rowid = 987654",
-		stage4EncodeInto(nil, original))
+		harness.EncodeVector(original))
 	if err != nil {
 		fail("UPDATE missing rowid: %v, want silent no-op", err)
 	} else if n, _ := res.RowsAffected(); n != 0 {
@@ -859,7 +858,7 @@ func TestStage4VectorRecallLatencyMemory(t *testing.T) {
 		far := harness.UnitVector(harness.NewRand(stage4Seed+42), stage4Dim)
 		if _, err := db.ExecContext(ctx,
 			"INSERT INTO "+harness.VectorsTable+"(rowid, "+harness.VectorColumn+") VALUES (?, vec_f32(?))",
-			probe, stage4EncodeInto(nil, far)); err != nil {
+			probe, harness.EncodeVector(far)); err != nil {
 			t.Fatalf("insert probe row: %v", err)
 		}
 		// Baseline: the probe row sits at an ~orthogonal direction (distance
@@ -876,7 +875,7 @@ func TestStage4VectorRecallLatencyMemory(t *testing.T) {
 		// become the strict nearest (distance ~0) and push everyone down one.
 		if _, err := db.ExecContext(ctx,
 			"UPDATE "+harness.VectorsTable+" SET "+harness.VectorColumn+" = vec_f32(?) WHERE rowid = ?",
-			stage4EncodeInto(nil, r.datasetQueries[0]), probe); err != nil {
+			harness.EncodeVector(r.datasetQueries[0]), probe); err != nil {
 			t.Fatalf("update probe row: %v", err)
 		}
 		ids, dists := stage4KNN(t, ctx, db, r.datasetQueries[0], stage4K)
@@ -936,12 +935,12 @@ func TestStage4VectorRecallLatencyMemory(t *testing.T) {
 	harness.Emit(t, report.Stage4, report.S4ChunkSize, stage4ChunkSize)
 	harness.Emit(t, report.Stage4, report.S4CacheSizeKiB, stage4CacheKiB)
 	harness.EmitValue(t, report.Stage4, report.S4Synchronous, string(sqlite.SynchronousNormal))
-	harness.EmitValue(t, report.Stage4, report.S4GroundTruthSecs, stage4Fmt(r.gtSeconds, 3))
-	harness.EmitValue(t, report.Stage4, report.S4WriteSecs, stage4Fmt(r.writeSeconds, 3))
-	harness.EmitValue(t, report.Stage4, report.S4WriteRatePerSec, stage4Fmt(float64(r.rows)/r.writeSeconds, 1))
-	harness.EmitValue(t, report.Stage4, report.S4DBSizeMB, stage4Fmt(r.dbSizeMB, 1))
-	harness.EmitValue(t, report.Stage4, report.S4RecallAt10Cold, stage4Fmt(r.recallCold, 4))
-	harness.EmitValue(t, report.Stage4, report.S4RecallAt10Hot, stage4Fmt(r.recallHot, 4))
+	harness.EmitValue(t, report.Stage4, report.S4GroundTruthSecs, fmtFloat(r.gtSeconds, 3))
+	harness.EmitValue(t, report.Stage4, report.S4WriteSecs, fmtFloat(r.writeSeconds, 3))
+	harness.EmitValue(t, report.Stage4, report.S4WriteRatePerSec, fmtFloat(float64(r.rows)/r.writeSeconds, 1))
+	harness.EmitValue(t, report.Stage4, report.S4DBSizeMB, fmtFloat(r.dbSizeMB, 1))
+	harness.EmitValue(t, report.Stage4, report.S4RecallAt10Cold, fmtFloat(r.recallCold, 4))
+	harness.EmitValue(t, report.Stage4, report.S4RecallAt10Hot, fmtFloat(r.recallHot, 4))
 	harness.Emit(t, report.Stage4, report.S4SamplesCold, len(r.coldSamples))
 	harness.Emit(t, report.Stage4, report.S4SamplesHot, len(r.hotSamples))
 	harness.Emit(t, report.Stage4, report.S4WarmupDiscarded, stage4WarmupDiscard)
@@ -964,10 +963,10 @@ func TestStage4VectorRecallLatencyMemory(t *testing.T) {
 
 	// Extras: corpus shape, tolerance budget and observed evidence.
 	harness.Emit(t, report.Stage4, "corpus_clusters", r.clusters)
-	harness.EmitValue(t, report.Stage4, "cluster_noise", stage4Fmt(stage4NoiseSigma, 2))
+	harness.EmitValue(t, report.Stage4, "cluster_noise", fmtFloat(stage4NoiseSigma, 2))
 	harness.EmitValue(t, report.Stage4, "tie_tolerance", strconv.FormatFloat(stage4TieRelTol, 'g', 2, 64))
 	harness.Emit(t, report.Stage4, "queries_with_ties", r.tieQueries)
-	harness.EmitValue(t, report.Stage4, "knn_distance_check", stage4Fmt(r.distCheckMax, 9))
+	harness.EmitValue(t, report.Stage4, "knn_distance_check", fmtFloat(r.distCheckMax, 9))
 	harness.EmitValue(t, report.Stage4, "db_path_tier", pathTier)
 	harness.Emit(t, report.Stage4, "write_batches", (r.rows+stage4BatchSize-1)/stage4BatchSize)
 	harness.Emit(t, report.Stage4, "wal_checkpoints", r.checkpoints)
@@ -1003,7 +1002,7 @@ func TestStage4VectorKNNInsideTransaction(t *testing.T) {
 	committed, pending := harness.UnitVector(rnd, stage4Dim), harness.UnitVector(rnd, stage4Dim)
 	if _, err := db.ExecContext(ctx,
 		"INSERT INTO "+harness.VectorsTable+"(rowid, "+harness.VectorColumn+") VALUES (1, vec_f32(?))",
-		stage4EncodeInto(nil, committed)); err != nil {
+		harness.EncodeVector(committed)); err != nil {
 		t.Fatalf("insert committed row: %v", err)
 	}
 	for _, tc := range []struct{ begin, name string }{
@@ -1033,7 +1032,7 @@ func TestStage4VectorKNNInsideTransaction(t *testing.T) {
 			}
 			if _, err := conn.ExecContext(ctx,
 				"INSERT INTO "+harness.VectorsTable+"(rowid, "+harness.VectorColumn+") VALUES (2, vec_f32(?))",
-				stage4EncodeInto(nil, pending)); err != nil {
+				harness.EncodeVector(pending)); err != nil {
 				t.Fatalf("%s: insert pending row: %v", tc.begin, err)
 			}
 			// Read-your-writes: the uncommitted row is already ranked first,
@@ -1086,7 +1085,7 @@ func TestStage4VectorUpdateDelete(t *testing.T) {
 	moved := gt[0].Top10[2]
 	if _, err := db.ExecContext(ctx,
 		"UPDATE "+harness.VectorsTable+" SET "+harness.VectorColumn+" = vec_f32(?) WHERE rowid = ?",
-		stage4EncodeInto(nil, queries[0]), moved); err != nil {
+		harness.EncodeVector(queries[0]), moved); err != nil {
 		t.Fatalf("update row %d: %v", moved, err)
 	}
 	ids, dists := stage4KNN(t, ctx, db, queries[0], 3)

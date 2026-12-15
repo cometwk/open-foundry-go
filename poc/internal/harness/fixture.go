@@ -229,7 +229,7 @@ func InsertNode(ctx context.Context, q DBTX, o Options, n Node) error {
 		args = append(args, v)
 	}
 	_, err = q.ExecContext(ctx,
-		"INSERT INTO "+NodesTable+" ("+strings.Join(cols, ", ")+") VALUES ("+placeholders(len(cols))+")", args...)
+		"INSERT INTO "+NodesTable+" ("+strings.Join(cols, ", ")+") VALUES ("+Placeholders(len(cols))+")", args...)
 	if err != nil {
 		return fmt.Errorf("node %s: %w", n.ID, err)
 	}
@@ -368,13 +368,23 @@ func VectorKNN(ctx context.Context, q DBTX, query []float32, k int) ([]int64, er
 	return out, rows.Err()
 }
 
+// EncodeVectorInto packs v into dst (reallocated when too small) as the
+// little-endian float32 blob vec_f32() reads; a nil dst allocates. Reusing
+// one buffer across a bulk load keeps 4KB-per-row garbage off the GC.
+func EncodeVectorInto(dst []byte, v []float32) []byte {
+	if len(dst) < 4*len(v) {
+		dst = make([]byte, 4*len(v))
+	}
+	b := dst[:4*len(v)]
+	for i, x := range v {
+		binary.LittleEndian.PutUint32(b[4*i:], math.Float32bits(x))
+	}
+	return b
+}
+
 // EncodeVector packs v as the little-endian float32 blob vec_f32() reads.
 func EncodeVector(v []float32) []byte {
-	buf := make([]byte, 4*len(v))
-	for i, x := range v {
-		binary.LittleEndian.PutUint32(buf[4*i:], math.Float32bits(x))
-	}
-	return buf
+	return EncodeVectorInto(nil, v)
 }
 
 // Normalize scales v to unit length in place. A zero vector becomes e0.
@@ -404,6 +414,16 @@ func HashVector(text string, dim int) []float32 {
 		v[h.Sum64()%uint64(dim)]++
 	}
 	Normalize(v)
+	return v
+}
+
+// AxisVector returns the dim-dimensional unit vector along axis idx. As a
+// stored row its self-distance 0 pins KNN rank 1 exactly, which write probes
+// rely on; never use it as a KNN probe against hash-vector rows, whose
+// neighbor order has an arbitrary tie-break.
+func AxisVector(dim, idx int) []float32 {
+	v := make([]float32, dim)
+	v[idx] = 1
 	return v
 }
 
