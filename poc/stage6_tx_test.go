@@ -1435,7 +1435,7 @@ func TestStage6TransactionConsistency(t *testing.T) {
 	}
 
 	harness.EmitValue(t, report.Stage6, report.MMode, harness.Mode())
-	harness.Emit(t, report.Stage6, "cases_total", s.total)
-	harness.Emit(t, report.Stage6, "cases_passed", s.passed)
+	harness.Emit(t, report.Stage6, report.MCasesTotal, s.total)
+	harness.Emit(t, report.Stage6, report.MCasesPassed, s.passed)
 	harness.EmitValue(t, report.Stage6, report.MStatus, stage6StatusValue)
 }

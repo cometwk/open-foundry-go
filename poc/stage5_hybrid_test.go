@@ -1223,7 +1223,7 @@ func TestStage5HybridSearch(t *testing.T) {
 		"fusion.RRF breaks exact score ties on fmt.Sprint(key) compared as a string: the AE3 single-route tie at 1/61 "+
 			"resolves search_id 2 (fts-only) before 3 (vec-only), and in general 10 sorts before 9 — the suite asserts the observed order")
 	harness.Emit(t, report.Stage5, "corpus_chunks", len(stage5AE3Corpus(1024)))
-	harness.Emit(t, report.Stage5, "cases_total", s.total)
-	harness.Emit(t, report.Stage5, "cases_passed", s.passed)
+	harness.Emit(t, report.Stage5, report.MCasesTotal, s.total)
+	harness.Emit(t, report.Stage5, report.MCasesPassed, s.passed)
 	harness.EmitValue(t, report.Stage5, report.MStatus, status)
 }

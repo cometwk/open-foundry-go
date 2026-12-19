@@ -1573,7 +1573,7 @@ func TestStage3ChineseFTS5Tokenizer(t *testing.T) {
 		"bm25 is strictly negative only while matched documents are the minority; "+
 			"a term in half the documents clamps to ~-1e-6 (FTS5 replaces non-positive idf with 1e-6); "+
 			"document length is measured in tokens, so equal token counts tie exactly")
-	harness.Emit(t, report.Stage3, "cases_total", total)
-	harness.Emit(t, report.Stage3, "cases_passed", passed)
+	harness.Emit(t, report.Stage3, report.MCasesTotal, total)
+	harness.Emit(t, report.Stage3, report.MCasesPassed, passed)
 	harness.EmitValue(t, report.Stage3, report.MStatus, status)
 }

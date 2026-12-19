@@ -1154,8 +1154,8 @@ func TestStage7Performance(t *testing.T) {
 		status = report.StatusFail
 	}
 	harness.EmitValue(t, report.Stage7, report.MMode, harness.Mode())
-	harness.Emit(t, report.Stage7, "cases_total", s.total)
-	harness.Emit(t, report.Stage7, "cases_passed", s.passed)
+	harness.Emit(t, report.Stage7, report.MCasesTotal, s.total)
+	harness.Emit(t, report.Stage7, report.MCasesPassed, s.passed)
 	harness.EmitValue(t, report.Stage7, report.MStatus, status)
 }
 
